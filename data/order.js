@@ -1,0 +1,27 @@
+// 文の組み立て – sắp xếp các khối thành câu đúng. chunks ghi theo ĐÚNG thứ tự, app sẽ xáo trộn.
+window.ORDER = [
+{id:"o-n3-1",lv:"N3",pre:"日本に来たばかりのころは、",post:"。",chunks:["漢字が","読めなくて","買い物にも","困りました"],e:"Nguyên nhân (読めなくて) đứng trước kết quả (困りました). 「にも」gắn với 買い物, nhấn mạnh 'ngay cả việc mua sắm'."},
+{id:"o-n3-2",lv:"N3",pre:"母は",post:"と言っています。",chunks:["体に","いいから","野菜を","もっと食べなさい"],e:"Cấu trúc: lý do (〜から) → mệnh lệnh. 「体にいい」là cụm cố định (tốt cho cơ thể)."},
+{id:"o-n3-3",lv:"N3",pre:"",post:"、すぐに連絡してください。",chunks:["何か","分からない","ことが","あったら"],e:"〜たら ở cuối mệnh đề điều kiện. 「分からないこと」là danh từ hóa bằng こと, có 何か đứng trước."},
+{id:"o-n3-4",lv:"N3",pre:"この店は",post:"そうです。",chunks:["安い","だけでなく","味も","いい"],e:"Mẫu 〜だけでなく〜も: A だけでなく B も. そうです (nghe nói) nối sau thể thường いい."},
+{id:"o-n3-5",lv:"N3",pre:"雨が降っている",post:"。",chunks:["のに","傘を","持たないで","出かけた"],e:"のに (dù vậy) nối ngay sau 降っている. 〜ないで chỉ cách thức: ra ngoài mà không mang dù."},
+{id:"o-n3-6",lv:"N3",pre:"先生に",post:"。",chunks:["何度も","説明して","もらって","やっと分かった"],e:"〜てもらう (được ai làm cho) đứng sau 説明して; 何度も bổ nghĩa cho 説明して."},
+{id:"o-n3-7",lv:"N3",pre:"",post:"、だんだん慣れてきました。",chunks:["この仕事を","始めた","ばかりの","ころは大変でしたが"],e:"たばかりの＋名詞 (ころ): 「始めたばかりのころ」= hồi mới bắt đầu."},
+{id:"o-n3-8",lv:"N3",pre:"弟は",post:"います。",chunks:["新しい","自転車を","欲しがって"],e:"Mong muốn của người khác dùng 欲しがる; 新しい bổ nghĩa cho 自転車."},
+{id:"o-n2-1",lv:"N2",pre:"彼は",post:"。",chunks:["忙しい","にもかかわらず","毎週","ボランティアに参加している"],e:"にもかかわらず nối ngay sau thể thường 忙しい. 毎週 bổ nghĩa cho động từ cuối."},
+{id:"o-n2-2",lv:"N2",pre:"この制度は",post:"。",chunks:["利用者の","意見を","踏まえた","うえで見直された"],e:"を踏まえた＋名詞/うえで: 'trên cơ sở đã cân nhắc ý kiến người dùng'. 「意見を踏まえる」là collocation."},
+{id:"o-n2-3",lv:"N2",pre:"",post:"、計画を進めることはできない。",chunks:["関係者","全員の","同意を","得ないことには"],e:"ないことには + vế sau phủ định. 「同意を得る」là collocation; 全員の bổ nghĩa cho 同意."},
+{id:"o-n2-4",lv:"N2",pre:"新製品は",post:"。",chunks:["デザイン","ばかりか","使いやすさ","まで評価されている"],e:"〜ばかりか〜まで: không chỉ A mà cả B. まで đi với yếu tố nặng hơn, đặt sau."},
+{id:"o-n2-5",lv:"N2",pre:"台風の",post:"。",chunks:["接近に","伴って","各地で","交通が乱れ始めた"],e:"名詞＋に伴って (cùng với ~). 各地で chỉ phạm vi, đứng trước động từ."},
+{id:"o-n2-6",lv:"N2",pre:"彼女は",post:"。",chunks:["不利な","状況","にもめげず","最後まで戦った"],e:"〜にもめげず = bất chấp ~ mà không nhụt chí; danh từ 状況 nhận bổ nghĩa 不利な."},
+{id:"o-n2-7",lv:"N2",pre:"説明が",post:"。",chunks:["あいまい","だった","ために","誤解が生じた"],e:"な形容詞＋だった＋ために (nguyên nhân trang trọng) → kết quả 誤解が生じた."},
+{id:"o-n2-8",lv:"N2",pre:"この仕事は",post:"。",chunks:["経験の","有無に","かかわらず","応募できる"],e:"〜にかかわらず (bất kể ~). 「経験の有無」= có hay không có kinh nghiệm."},
+{id:"o-n1-1",lv:"N1",pre:"今回の成果は",post:"。",chunks:["本人の","努力も","さることながら","周囲の支援が大きい"],e:"〜もさることながら: A thì đã hẳn, nhưng B hơn. Trọng tâm nằm ở vế sau 周囲の支援."},
+{id:"o-n1-2",lv:"N1",pre:"真相を",post:"。",chunks:["明らかに","すべく","調査委員会が","設置された"],e:"する→すべく (để nhằm ~, văn trang trọng). Vế sau là câu bị động 設置された."},
+{id:"o-n1-3",lv:"N1",pre:"この地域は",post:"。",chunks:["古い町並み","ならでは","の風情が","残っている"],e:"名詞＋ならでは＋の＋名詞: nét phong vị chỉ riêng ~ mới có."},
+{id:"o-n1-4",lv:"N1",pre:"彼の無責任な発言には",post:"。",chunks:["多くの","関係者が","怒りを","禁じ得なかった"],e:"感情名詞＋を禁じ得ない. 怒り là danh từ cảm xúc, đứng ngay trước 禁じ得なかった."},
+{id:"o-n1-5",lv:"N1",pre:"経営の悪化により、",post:"。",chunks:["工場は","操業の","停止を","余儀なくされた"],e:"名詞＋を余儀なくされる (bị buộc phải). 「操業の停止」là cụm danh từ ghép."},
+{id:"o-n1-6",lv:"N1",pre:"東京公演を",post:"。",chunks:["皮切りに","全国十か所","での","ツアーが始まる"],e:"〜を皮切りに (mở đầu bằng ~) → chuỗi sự việc tiếp nối. 「十か所での」bổ nghĩa cho ツアー."},
+{id:"o-n1-7",lv:"N1",pre:"専門家",post:"。",chunks:["といえども","すべてを","予測できる","わけではない"],e:"〜といえども (dù là ~) + わけではない (không hẳn là) — cặp nhượng bộ + phủ định một phần rất hay gặp ở N1."},
+{id:"o-n1-8",lv:"N1",pre:"データの",post:"。",chunks:["解釈は","慎重に","行われる","べきである"],e:"べきである đứng cuối câu văn viết; 慎重に bổ nghĩa cho 行われる (bị động)."}
+];

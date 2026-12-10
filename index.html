@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Japanese Lab — phòng luyện tiếng Nhật JLPT N3 · N2 · N1</title>
+<meta name="description" content="Luyện ngữ pháp, từ vựng, kanji, đọc hiểu, nghe, sắp xếp câu và chính tả tiếng Nhật theo kiểu đề JLPT, có spaced repetition, sổ lỗi và chế độ tập trung.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="focusbar">
+  <b>集中モード</b><span class="muted">Chế độ tập trung</span>
+  <span class="timer" id="ftime">∞</span><span class="sp" style="flex:1"></span>
+  <button class="btn out" id="fexit" style="padding:4px 10px;font-size:12px">Thoát</button>
+</div>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <b>JAPANESE LAB</b>
+      <span>日本語ラボ · JLPT MASTER</span>
+    </div>
+    <div class="card whoami" id="whoami" style="padding:10px;margin-bottom:12px;cursor:pointer"></div>
+    <select class="inp" id="lvsel" style="margin-bottom:14px">
+      <option value="N3">N3 – 中級</option>
+      <option value="N2">N2 – 中上級</option>
+      <option value="N1">N1 – 上級</option>
+    </select>
+    <nav class="nav">
+      <button data-p="dash"><span class="ic jp">家</span>Trang chính</button>
+      <div class="sep">Kiến thức nền</div>
+      <button data-p="grammar"><span class="ic jp">文</span>Ngữ pháp 文法</button>
+      <button data-p="compare"><span class="ic jp">比</span>So sánh ngữ pháp</button>
+      <button data-p="vocab"><span class="ic jp">語</span>Từ vựng 語彙</button>
+      <button data-p="kanji"><span class="ic jp">漢</span>Kanji 漢字</button>
+      <div class="sep">Bốn kỹ năng thi</div>
+      <button data-p="reading"><span class="ic jp">読</span>Đọc hiểu 読解</button>
+      <button data-p="listening"><span class="ic jp">聴</span>Nghe hiểu 聴解</button>
+      <button data-p="order"><span class="ic jp">組</span>Sắp xếp câu 組み立て</button>
+      <button data-p="dictation"><span class="ic jp">書</span>Chính tả 書き取り</button>
+      <div class="sep">Ghi nhớ lâu dài</div>
+      <button data-p="review"><span class="ic jp">復</span>Ôn tập SRS 復習</button>
+      <button data-p="errors"><span class="ic jp">誤</span>Sổ lỗi 間違い</button>
+      <div class="sep">Luyện thi & theo dõi</div>
+      <button data-p="mock"><span class="ic jp">試</span>Thi thử 模擬試験</button>
+      <button data-p="progress"><span class="ic jp">進</span>Tiến độ 進捗</button>
+      <button data-p="rank"><span class="ic jp">位</span>Xếp hạng ランキング</button>
+      <button data-p="account"><span class="ic jp">人</span>Tài khoản</button>
+      <button data-p="settings"><span class="ic jp">設</span>Cài đặt</button>
+    </nav>
+    <div class="side-foot">
+      <button class="btn out" id="themeBtn">☾ Tối</button>
+      <button class="btn out" id="furiBtn">ふ Furigana</button>
+    </div>
+  </aside>
+  <main class="main" id="view"></main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="data/grammar-n3.js"></script>
+<script src="data/grammar-n2.js"></script>
+<script src="data/grammar-n1.js"></script>
+<script src="data/grammar-extra.js"></script>
+<script src="data/compare.js"></script>
+<script src="data/vocab.js"></script>
+<script src="data/vocab2.js"></script>
+<script src="data/kanji.js"></script>
+<script src="data/kanji2.js"></script>
+<script src="data/reading-n3.js"></script>
+<script src="data/reading-n2.js"></script>
+<script src="data/reading-n1.js"></script>
+<script src="data/reading-extra.js"></script>
+<script src="data/listening.js"></script>
+<script src="data/listening2.js"></script>
+<script src="data/order.js"></script>
+<script src="data/dictation.js"></script>
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+<script src="online.js"></script>
+</body>
+</html>

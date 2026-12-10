@@ -1,0 +1,96 @@
+# Japanese Lab — JLPT N3 · N2 · N1
+
+Phòng luyện tiếng Nhật cá nhân: Grammar Lab, bảng so sánh ngữ pháp gần nghĩa,
+Vocabulary Lab, Kanji Lab, Reading Lab kiểu đề JLPT, Listening Lab, sắp xếp câu
+(文の組み立て), chính tả (書き取り), Review Center (spaced repetition), Error Bank,
+Focus Mode, điểm XP với bậc rank và bảng xếp hạng, nhiều tài khoản trên cùng một máy.
+
+Trang tĩnh thuần HTML/CSS/JS — không cần build, không cần server.
+
+## Nội dung hiện có
+
+| Phần | N3 | N2 | N1 | Tổng |
+|---|---|---|---|---|
+| Mẫu ngữ pháp (12 trường thông tin mỗi mẫu) | 31 | 32 | 27 | **90** |
+| Bảng so sánh mẫu gần nghĩa | 5 | 3 | 2 | 10 |
+| Từ vựng (12 chủ đề) | 80 | 70 | 50 | 200 |
+| Kanji (kèm chữ dễ nhầm) | 12 | 34 | 31 | 77 |
+| Bài đọc (28 + 18 câu hỏi) | 5 | 6 | 5 | 16 |
+| Bài nghe | 4 | 4 | 4 | 12 |
+| Câu sắp xếp 文の組み立て | 8 | 8 | 8 | 24 |
+| Câu chính tả 書き取り | 10 | 10 | 10 | 30 |
+
+Tổng cộng khoảng **4.600 câu hỏi khác nhau** có thể sinh ra từ các kho này
+(trắc nghiệm ngữ pháp, 6 chế độ từ vựng, 4 chế độ kanji, đọc, nghe, xếp câu, chính tả).
+
+## Cách đưa lên web miễn phí
+
+### Cách 1 — GitHub Pages
+1. Push repo này lên GitHub (nhánh `main`).
+2. Settings → Pages → Source: *Deploy from a branch* → Branch `main`, folder `/ (root)`.
+3. Sau 1–2 phút trang chạy ở `https://<tai-khoan>.github.io/japanese-lab/`.
+   Tệp `.nojekyll` đã có sẵn nên GitHub Pages không xử lý lại thư mục.
+
+### Cách 2 — Netlify (Git continuous deployment)
+1. app.netlify.com → Add new project → Import from Git → chọn repo này.
+2. Build command: để trống. Publish directory: `.` (đã khai trong `netlify.toml`).
+3. Mỗi lần push lên `main`, Netlify tự deploy lại.
+
+### Cách 3 — Netlify Drop (nhanh nhất)
+Kéo cả thư mục này vào https://app.netlify.com/drop.
+
+## Cấu trúc
+
+```
+index.html          giao diện và điểm vào
+styles.css          giao diện sáng/tối, typography tiếng Nhật
+app.js              engine: SRS, sinh câu hỏi, chấm bài, XP/rank, nhiều tài khoản
+online.js           bảng xếp hạng toàn cầu (tùy chọn, qua Firebase)
+firebase-config.js  cấu hình Firebase (đặt null để tắt phần online)
+firestore.rules     rules cho Firestore (dùng chung cho players và players_jp)
+vendor/firebase.js  SDK Firebase đóng gói sẵn, không phụ thuộc CDN
+data/grammar-n3.js  25 mẫu N3  |  data/grammar-n2.js  26 mẫu N2
+data/grammar-n1.js  21 mẫu N1  |  data/grammar-extra.js  18 mẫu bổ sung
+data/compare.js     10 bảng so sánh ngữ pháp gần nghĩa
+data/vocab.js       95 từ  |  data/vocab2.js  105 từ
+data/kanji.js       46 chữ |  data/kanji2.js  31 chữ
+data/reading-n3.js  data/reading-n2.js  data/reading-n1.js  data/reading-extra.js
+data/listening.js   data/listening2.js
+data/order.js       24 câu sắp xếp
+data/dictation.js   30 câu chính tả
+netlify.toml        cấu hình cho Netlify (không bắt buộc)
+```
+
+Dữ liệu để trong tệp `.js` (gán vào `window.…`) thay vì `.json` để trang chạy được
+cả khi mở trực tiếp bằng `file://`, không cần fetch.
+
+## Lưu ý khi dùng
+
+- **Âm thanh** (Listening Lab và Chính tả) dùng bộ đọc tiếng Nhật của trình duyệt
+  (Web Speech API). Máy nào chưa có gói giọng `ja-JP` thì trang nói rõ và vẫn luyện
+  được bằng nút “Hiện câu”. Trên iOS/Android cần tải gói giọng tiếng Nhật trong
+  phần cài đặt hệ thống.
+- **Tiến độ** lưu trong localStorage của từng trình duyệt, tách theo từng tài khoản.
+  Mỗi tên miền có vùng lưu riêng, nên khi đổi tên miền hãy dùng
+  Cài đặt → Xuất tiến độ (JSON) để mang dữ liệu sang.
+- **Nội dung** là bài luyện tập nguyên bản, soạn theo đặc trưng và độ khó của đề
+  JLPT; **không phải đề thi JLPT chính thức** và không sao chép giáo trình có bản
+  quyền. Điểm hiển thị là điểm luyện tập, không phải điểm quy đổi chính thức.
+
+## Đua rank online (tùy chọn, qua Firebase)
+
+Mặc định bảng xếp hạng chỉ so các tài khoản trong cùng một trình duyệt.
+Trang này dùng collection **`players_jp`** nên không lẫn điểm với English Lab,
+và có thể dùng chung một project Firebase với nó.
+
+1. Dán cấu hình Firebase vào `firebase-config.js` (nếu dùng chung project với
+   English Lab thì giữ nguyên tệp này).
+2. Firebase Console → Firestore → tab **Rules** → dán toàn bộ `firestore.rules`
+   trong repo này (đã bao gồm cả `players` và `players_jp`) → **Publish**.
+3. **Authentication → Settings → Authorized domains** → thêm tên miền của trang
+   (ví dụ `<tai-khoan>.github.io` và tên miền Netlify).
+4. Mở trang → **Xếp hạng → tab 🌐 Toàn cầu** → tạo tài khoản bằng email.
+
+Các giá trị trong `firebaseConfig` không phải bí mật; Firebase thiết kế để lộ
+công khai trong mã nguồn trang. Phần bảo vệ nằm ở Firestore Rules và danh sách
+Authorized domains.
