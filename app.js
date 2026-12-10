@@ -374,8 +374,8 @@ PAGES.dash = ()=>{
     ${[["grammar",g,I.g.length,"文法"],["vocab",v,I.v.length,"語彙"],["kanji",k,I.k.length,"漢字"],["reading",r,I.r.length,"読解"]].map(([key,o,tot,jp])=>`
       <div class="card">
         <div class="row"><b>${esc(SKILLS[key])}</b><span class="sp"></span>
-          <span class="chip ${pct(o)>=80?"ok":pct(o)>=60?"warn":"shu"}">${o.t?pct(o)+"%":"—"}</span></div>
-        <div class="bar ${pct(o)>=80?"ok":pct(o)>=60?"warn":"shu"}" style="margin:10px 0 6px"><i style="width:${pct(o)}%"></i></div>
+          <span class="chip ${!o.t?"":pct(o)>=80?"ok":pct(o)>=60?"warn":"shu"}">${o.t?pct(o)+"%":"chưa học"}</span></div>
+        <div class="bar ${!o.t?"":pct(o)>=80?"ok":pct(o)>=60?"warn":"shu"}" style="margin:10px 0 6px"><i style="width:${pct(o)}%"></i></div>
         <div class="muted">${o.c}/${o.t} câu đúng · đã tiếp xúc ${studied(key==="grammar"?"grammar":key)}/${tot} mục</div>
         <div style="margin-top:10px"><button class="btn out" data-go="${key}">Luyện ${jp} →</button></div>
       </div>`).join("")}
@@ -1266,10 +1266,10 @@ function runOrder(items){
 }
 
 /* ============ TÀI KHOẢN · HỒ SƠ HỌC TẬP ============ */
-function nextExamDate(){
-  const n=new Date(); const y=n.getFullYear();
-  const cands=[new Date(y,6,6),new Date(y,11,7),new Date(y+1,6,5)];   // kỳ thi JLPT thường vào Chủ nhật đầu tháng 7 và tháng 12
-  return cands.find(d=>d>n);
+function firstSunday(y,m){ const d=new Date(y,m,1); d.setDate(1+((7-d.getDay())%7)); return d; }
+function nextExamDate(){   // JLPT thường thi vào Chủ nhật đầu tiên của tháng 7 và tháng 12 (ước tính)
+  const n=new Date(), y=n.getFullYear();
+  return [firstSunday(y,6),firstSunday(y,11),firstSunday(y+1,6)].find(d=>d>n);
 }
 PAGES.account=()=>{
   const list=users(), r=rankOf(S.xp||0), tot=totalAnswered();
@@ -1296,9 +1296,9 @@ PAGES.account=()=>{
       <h3 style="margin-top:0">Mục tiêu thi</h3>
       <label class="muted">Cấp muốn thi</label>
       <select class="inp" id="tgt" style="margin:6px 0 12px">${LEVELS.map(l=>`<option ${((S.exam&&S.exam.target)||S.lv)===l?"selected":""}>${l}</option>`).join("")}</select>
-      <label class="muted">Ngày thi (để trống = kỳ thi gần nhất)</label>
+      <label class="muted">Ngày thi (để trống = ước tính kỳ gần nhất: Chủ nhật đầu tháng 7 / tháng 12)</label>
       <input class="inp" id="exd" type="date" value="${S.exam&&S.exam.date?S.exam.date:""}" style="margin:6px 0 12px">
-      ${days!=null?`<div class="warnbox"><b>Còn ${days} ngày</b> đến ngày thi ${ex.getDate()}/${ex.getMonth()+1}/${ex.getFullYear()}.
+      ${days!=null?`<div class="warnbox"><b>Còn ${days} ngày</b> đến ngày thi ${ex.getDate()}/${ex.getMonth()+1}/${ex.getFullYear()}${S.exam&&S.exam.date?"":" (ước tính)"}.
         Với mục tiêu ${S.goal} câu/ngày, bạn sẽ làm thêm khoảng <b>${(days*S.goal).toLocaleString("vi-VN")} câu</b> từ nay đến đó.</div>`:""}
     </div>
   </div>
