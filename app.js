@@ -998,7 +998,7 @@ PAGES.settings=()=>{
       </select></div>
     </div>
     <div class="card"><h3 style="margin-top:0">Dữ liệu</h3>
-      <p class="muted">Tiến độ lưu trong trình duyệt này. Hãy xuất file để sao lưu hoặc chuyển máy.</p>
+      <p class="muted">Tiến độ của tài khoản <b>${esc(USER)}</b> lưu riêng trong trình duyệt này. Hãy xuất file để sao lưu hoặc chuyển máy.</p>
       <div class="wrap"><button class="btn out" id="exp">⬇ Xuất tiến độ (JSON)</button>
         <button class="btn out" id="expv">⬇ Xuất từ vựng (CSV)</button>
         <label class="btn out" style="cursor:pointer">⬆ Nhập JSON<input type="file" id="imp" accept=".json" hidden></label>
@@ -1018,7 +1018,9 @@ PAGES.settings=()=>{
     VOCAB.map(v=>[v.w,v.r,v.lv,v.pos,v.cat,v.vi,v.jp,v.ex.j].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(","))).join("\n"));
   $("#imp").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
     r.onload=()=>{try{S=Object.assign(clone(DEFAULT),JSON.parse(r.result));save();applyPrefs();go("dash");toast("Đã nhập dữ liệu");}catch(x){toast("File không hợp lệ");}};r.readAsText(f);};
-  $("#reset").onclick=()=>{if(confirm("Xóa toàn bộ tiến độ, sổ lỗi và lịch ôn?")){localStorage.removeItem("jlab.v1");S=clone(DEFAULT);applyPrefs();go("dash");}};
+  $("#reset").onclick=()=>{if(confirm("Xóa toàn bộ tiến độ, sổ lỗi và lịch ôn của tài khoản \""+USER+"\"?\nCác tài khoản khác trên máy này không bị ảnh hưởng.")){
+    try{localStorage.removeItem(skey())}catch(e){}
+    S=clone(DEFAULT); S.created=today(); save(); applyPrefs(); go("dash"); toast("Đã xóa dữ liệu của "+USER);}};
 };
 function dl(name,txt){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain;charset=utf-8"}));a.download=name;a.click();}
 
