@@ -15,7 +15,7 @@ const DEFAULT = {
   lv:"N3", theme:"light", furi:true, page:"dash",
   goal:20, daily:{date:null,done:0,bonus:0}, streak:{last:null,n:0},
   srs:{}, stats:{}, errors:[], log:[], notes:{},
-  xp:0, xpHist:{}, badges:{}, online:null, exam:{date:"",target:"N3"}, created:""
+  xp:0, xpHist:{}, badges:{}, online:null, exam:{date:"",target:"N3"}, created:"", xmas:"auto"
 };
 /* ---- nhiều tài khoản trên cùng một máy ---- */
 const UKEY="jlab.users", AKEY="jlab.active";
@@ -308,6 +308,7 @@ function renderQuizDone(){
       <div class="muted" style="margin-top:6px">Đáp án đúng: <b class="jp omark">${esc(w.o[w.a])}</b></div>
       <div style="font-size:13px;margin-top:6px" class="jp">${esc(w.e||"")}</div></div>`).join("")}`:""}
   </div>`;
+  if(acc>=80&&n>=5&&typeof confettiBurst==="function") setTimeout(()=>confettiBurst(60),250);
   $("#again").onclick=()=>startQuiz(buildMixed(S.lv,10),{title:"Luyện tập nhanh"});
   if(wrong.length)$("#redo").onclick=()=>startQuiz(shuffle(wrong),{title:"Làm lại câu sai"});
   $("#home").onclick=()=>{exitFocus();go("dash");};
@@ -352,7 +353,8 @@ PAGES.dash = ()=>{
   $("#view").innerHTML=`
   <div class="topbar">
     <div><h1>学習ダッシュボード<span class="jpsub">Bảng điều khiển học tập</span></h1>
-    <p class="lead">Mục tiêu hôm nay: <b>${done}/${S.goal}</b> câu · Chuỗi ngày học: <b>${S.streak.n} 日</b></p></div>
+    <p class="lead">Mục tiêu hôm nay: <b>${done}/${S.goal}</b> câu · Chuỗi ngày học: <b>${S.streak.n} 日</b></p>
+    ${typeof xmasOn==="function"&&xmasOn()?`<div style="margin-top:8px"><span class="xchip">🎄 Còn ${daysToXmas()} ngày đến Giáng sinh</span></div>`:""}</div>
     <div class="wrap">
       <button class="btn big" id="startToday">今日の学習を始める</button>
       <button class="btn sec big" id="quick5">⚡ 5 phút</button>
@@ -987,7 +989,13 @@ PAGES.settings=()=>{
       <label class="muted">Mục tiêu mỗi ngày (số câu)</label>
       <input class="inp" id="goal" type="number" min="5" max="200" value="${S.goal}" style="margin:6px 0 14px">
       <div class="row"><input type="checkbox" id="furi" ${S.furi?"checked":""}><label for="furi">Hiện furigana / cách đọc kana</label></div>
-      <div class="row" style="margin-top:8px"><input type="checkbox" id="dark" ${S.theme==="dark"?"checked":""}><label for="dark">Chế độ tối (Dark Mode)</label></div>
+      <div class="row" style="margin-top:8px"><input type="checkbox" id="dark" ${S.theme==="dark"?"checked":""}><label for="dark" style="text-transform:none;font-weight:500;font-size:13.5px;letter-spacing:0;margin:0">Chế độ tối (Dark Mode)</label></div>
+      <div style="margin-top:12px"><label class="muted">Trang trí Giáng sinh</label>
+      <select class="inp" id="xmasSel">
+        <option value="auto" ${(S.xmas||"auto")==="auto"?"selected":""}>Tự động (1/12 – 6/1)</option>
+        <option value="on" ${S.xmas==="on"?"selected":""}>Luôn bật</option>
+        <option value="off" ${S.xmas==="off"?"selected":""}>Tắt</option>
+      </select></div>
     </div>
     <div class="card"><h3 style="margin-top:0">Dữ liệu</h3>
       <p class="muted">Tiến độ lưu trong trình duyệt này. Hãy xuất file để sao lưu hoặc chuyển máy.</p>
@@ -1004,6 +1012,7 @@ PAGES.settings=()=>{
   $("#goal").onchange=e=>{S.goal=Math.max(5,+e.target.value||20);save();toast("Đã lưu mục tiêu");};
   $("#furi").onchange=e=>{S.furi=e.target.checked;applyPrefs();save();};
   $("#dark").onchange=e=>{S.theme=e.target.checked?"dark":"light";applyPrefs();save();};
+  $("#xmasSel").onchange=e=>{S.xmas=e.target.value;save();applyPrefs();PAGES.settings();toast(xmasOn()?"Đã bật trang trí Giáng sinh":"Đã tắt trang trí");};
   $("#exp").onclick=()=>dl("jlab-progress-"+today()+".json",JSON.stringify(S,null,1));
   $("#expv").onclick=()=>dl("jlab-vocab.csv","﻿"+["word,reading,level,pos,category,vietnamese,japanese_def,example"].concat(
     VOCAB.map(v=>[v.w,v.r,v.lv,v.pos,v.cat,v.vi,v.jp,v.ex.j].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(","))).join("\n"));
@@ -1024,6 +1033,7 @@ function paintUser(){
 }
 function applyPrefs(){
   document.documentElement.dataset.theme=S.theme;
+  if(typeof applyXmas==="function") applyXmas();
   document.body.classList.toggle("hidefur",!S.furi);
   const t=$("#themeBtn"); if(t)t.textContent=S.theme==="dark"?"☀":"☾";
 }
@@ -1099,7 +1109,7 @@ function addXP(n,label){
   const d=today(); S.xpHist=S.xpHist||{}; S.xpHist[d]=(S.xpHist[d]||0)+n;
   save();
   const now=rankOf(S.xp).r;
-  if(before!==now.n) setTimeout(()=>toast("Lên bậc "+now.i+" "+now.n+"!"),500);
+  if(before!==now.n) setTimeout(()=>{toast("Lên bậc "+now.i+" "+now.n+"!"); if(typeof confettiBurst==="function")confettiBurst(70);},500);
   if(label) flyXP(n,label);
   return n;
 }
