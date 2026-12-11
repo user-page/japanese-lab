@@ -359,13 +359,13 @@ PAGES.dash = ()=>{
     </div>
   </div>
   <div class="grid g4">
-    <div class="card stat"><div class="n">${done}</div><div class="l">Câu đã làm hôm nay</div>
+    <div class="card stat"><div class="n">${done}</div><div class="l">Câu hôm nay</div>
       <div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,done/S.goal*100)}%"></i></div></div>
-    <div class="card stat"><div class="n" style="color:var(--shu)">${due}</div><div class="l">Thẻ đến hạn ôn (SRS)</div>
+    <div class="card stat"><div class="n" style="color:var(--shu)">${due}</div><div class="l">Thẻ đến hạn</div>
       <div style="margin-top:8px"><button class="btn out" id="goReview">Ôn ngay →</button></div></div>
-    <div class="card stat"><div class="n">${S.streak.n}</div><div class="l">Ngày học liên tiếp 連続</div>
+    <div class="card stat"><div class="n">${S.streak.n}</div><div class="l">Chuỗi ngày học</div>
       <div class="muted" style="margin-top:6px">${rankOf(S.xp||0).r.i} ${esc(rankOf(S.xp||0).r.n)} · ${(S.xp||0).toLocaleString("vi-VN")} XP</div></div>
-    <div class="card stat"><div class="n">${S.errors.length}</div><div class="l">Lỗi trong 間違いノート</div>
+    <div class="card stat"><div class="n">${S.errors.length}</div><div class="l">Lỗi đã ghi</div>
       <div style="margin-top:8px"><button class="btn out" id="goErr">Xem sổ lỗi →</button></div></div>
   </div>
 
@@ -495,8 +495,8 @@ function compareDetail(c){
   $("#view").innerHTML=`<div class="detail">
     <button class="btn out" id="back" style="margin-bottom:14px">← Tất cả bảng so sánh</button>
     <h1 class="jp">${esc(c.title)}</h1>
-    <table class="cmp"><thead><tr><th></th>${c.items.map(i=>`<th class="jp">${esc(i)}</th>`).join("")}</tr></thead>
-    <tbody>${c.rows.map(r=>`<tr><td>${esc(r.k)}</td>${r.v.map(v=>`<td class="jp">${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    <div class="tblwrap"><table class="cmp"><thead><tr><th></th>${c.items.map(i=>`<th class="jp">${esc(i)}</th>`).join("")}</tr></thead>
+    <tbody>${c.rows.map(r=>`<tr><td>${esc(r.k)}</td>${r.v.map(v=>`<td class="jp">${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     <h2>🔑 Cách quyết định nhanh</h2>
     <div class="card">${esc(c.decide)}</div>
     <h2>✗ Lỗi điển hình</h2>
@@ -846,13 +846,13 @@ PAGES.mock=()=>{
   ${h.length?`<h2>Lịch sử làm đề</h2><div class="ilist">${h.slice(0,8).map(x=>`<div class="item" style="cursor:default"><span class="chip ${x.pct>=60?"ok":"shu"}">${x.pct}%</span>
     <div><div class="ttl" style="font-size:14px">${esc(x.name)}</div><div class="sub">${x.date} · ${x.ok}/${x.n} câu</div></div></div>`).join("")}</div>`:""}
   <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Cấu trúc kỳ thi JLPT thật</h3>
-    <table class="cmp"><thead><tr><th>Môn</th><th>N3</th><th>N2</th><th>N1</th></tr></thead><tbody>
+    <div class="tblwrap"><table class="cmp"><thead><tr><th>Môn</th><th>N3</th><th>N2</th><th>N1</th></tr></thead><tbody>
       <tr><td>言語知識（文字・語彙）</td><td>30 phút</td><td colspan="2" style="text-align:center">gộp với 文法・読解</td></tr>
       <tr><td>言語知識（文法）・読解</td><td>70 phút</td><td>105 phút</td><td>110 phút</td></tr>
       <tr><td>聴解</td><td>40 phút</td><td>50 phút</td><td>55 phút</td></tr>
       <tr><td>Điểm đạt tổng</td><td>95/180</td><td>90/180</td><td>100/180</td></tr>
       <tr><td>Điểm liệt từng phần</td><td colspan="3" style="text-align:center">mỗi phần phải đạt tối thiểu 19/60</td></tr>
-    </tbody></table>
+    </tbody></table></div>
     <p class="muted" style="margin-bottom:0">Thời lượng và điểm chuẩn tham khảo theo cấu trúc JLPT hiện hành; hãy kiểm tra lại trên trang chính thức jlpt.jp trước kỳ thi.</p></div>`;
   $("#full").onclick=()=>{
     const qs=shuffle([].concat(pick(I.v,10).map(v=>gQVocab(v)),pick(I.g,7).map(gQGrammar),pick(I.c,3).map(gQCompare),pick(I.k,3).map(k=>gQKanji(k))));
@@ -1017,23 +1017,23 @@ function dl(name,txt){const a=document.createElement("a");a.href=URL.createObjec
 function paintUser(){
   const e=$("#whoami"); if(!e) return;
   const r=rankOf(S.xp||0);
-  e.innerHTML = '<div class="row" style="gap:8px"><span style="font-size:18px">'+r.r.i+'</span>'+
-    '<div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(USER)+'</div>'+
-    '<div class="muted" style="font-size:10.5px">'+(S.xp||0).toLocaleString("vi-VN")+' XP · '+esc(r.r.n.split(" ")[0])+'</div></div></div>'+
-    '<div class="bar" style="margin-top:7px;height:5px"><i style="width:'+r.pct+'%"></i></div>';
+  e.innerHTML='<span style="font-size:15px">'+r.r.i+'</span><span style="overflow:hidden;text-overflow:ellipsis">'+esc(USER)+
+    '</span><span class="xp">'+(S.xp||0).toLocaleString("vi-VN")+' XP</span>';
   e.onclick=()=>go("account");
+  const b=$("#dueBadge"); if(b){ const n=dueList(null).length; b.textContent=n?String(n):""; }
 }
 function applyPrefs(){
   document.documentElement.dataset.theme=S.theme;
   document.body.classList.toggle("hidefur",!S.furi);
-  const t=$("#themeBtn"); if(t)t.textContent=S.theme==="dark"?"☀ Sáng":"☾ Tối";
+  const t=$("#themeBtn"); if(t)t.textContent=S.theme==="dark"?"☀":"☾";
 }
 function init(){
   bootUsers(); S = load(); if(!S.created){ S.created = today(); save(); }
   document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{exitFocus();go(b.dataset.p);});
   $("#lvsel").onchange=e=>{S.lv=e.target.value;save();go(S.page==="quiz"?"dash":S.page);};
   $("#themeBtn").onclick=()=>{S.theme=S.theme==="dark"?"light":"dark";applyPrefs();save();};
-  $("#furiBtn").onclick=()=>{S.furi=!S.furi;applyPrefs();save();toast(S.furi?"Hiện furigana":"Ẩn furigana");};
+  $("#furiBtn").onclick=()=>{S.furi=!S.furi;applyPrefs();save();toast(S.furi?"Đã hiện furigana":"Đã ẩn furigana");};
+  $("#furiBtn").style.opacity=S.furi?"1":".5";
   $("#fexit").onclick=()=>{exitFocus();go("dash");};
   document.addEventListener("keydown",e=>{
     if(S.page!=="quiz"||!Q) return;
@@ -1046,6 +1046,33 @@ function init(){
   render();
 }
 document.addEventListener("DOMContentLoaded",init);
+
+/* ============ MENU "THÊM" (dùng trên điện thoại) ============ */
+const MORE=[
+  {p:"compare",  i:"比", n:"So sánh ngữ pháp", d:"Phân biệt các mẫu gần nghĩa"},
+  {p:"kanji",    i:"漢", n:"Kanji",            d:"Âm đọc, Hán Việt, chữ dễ nhầm"},
+  {p:"listening",i:"聴", n:"Nghe hiểu",        d:"Nghe và chọn đáp án, có transcript"},
+  {p:"order",    i:"組", n:"Sắp xếp câu",      d:"Dạng 文の組み立て của JLPT"},
+  {p:"dictation",i:"書", n:"Chính tả",         d:"Nghe rồi gõ lại câu"},
+  {p:"errors",   i:"誤", n:"Sổ lỗi",           d:"Mọi câu đã làm sai, luyện lại"},
+  {p:"mock",     i:"試", n:"Thi thử",          d:"Đề mô phỏng theo cấu trúc JLPT"},
+  {p:"progress", i:"進", n:"Tiến độ",          d:"Thống kê theo cấp và kỹ năng"},
+  {p:"rank",     i:"位", n:"Xếp hạng",         d:"XP, bậc và bảng xếp hạng"},
+  {p:"account",  i:"人", n:"Tài khoản",        d:"Hồ sơ, huy hiệu, mục tiêu thi"},
+  {p:"settings", i:"設", n:"Cài đặt",          d:"Giao diện, mục tiêu, sao lưu"}
+];
+PAGES.more=()=>{
+  const due=dueList(null).length;
+  $("#view").innerHTML=`<div class="topbar"><div>
+    <h1>メニュー<span class="jpsub">Tất cả phần luyện</span></h1>
+    <p class="lead">${GRAMMAR.length} mẫu ngữ pháp · ${VOCAB.length} từ · ${KANJI.length} kanji · ${READING.length} bài đọc${due?` · <b>${due} thẻ đến hạn ôn</b>`:""}</p></div></div>
+  <div class="ilist">${MORE.map(m=>`<button class="item mi" data-m="${m.p}">
+    <span class="ic">${m.i}</span>
+    <div style="flex:1"><div class="ttl" style="font-family:var(--f);font-size:15px">${esc(m.n)}</div>
+      <div class="sub">${esc(m.d)}</div></div>
+    <span class="muted" style="font-size:17px">›</span></button>`).join("")}</div>`;
+  $$("[data-m]").forEach(b=>b.onclick=()=>go(b.dataset.m));
+};
 
 /* ============ XP · BẬC · HUY HIỆU ============ */
 const RANKS=[

@@ -3,56 +3,61 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f7f5">
 <title>Japanese Lab — phòng luyện tiếng Nhật JLPT N3 · N2 · N1</title>
 <meta name="description" content="Luyện ngữ pháp, từ vựng, kanji, đọc hiểu, nghe, sắp xếp câu và chính tả tiếng Nhật theo kiểu đề JLPT, có spaced repetition, sổ lỗi và chế độ tập trung.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="focusbar">
-  <b>集中モード</b><span class="muted">Chế độ tập trung</span>
-  <span class="timer" id="ftime">∞</span><span class="sp" style="flex:1"></span>
-  <button class="btn out" id="fexit" style="padding:4px 10px;font-size:12px">Thoát</button>
+  <b>集中モード</b><span class="muted">Tập trung</span>
+  <span class="timer" id="ftime">∞</span><span class="sp"></span>
+  <button class="btn out" id="fexit" style="padding:4px 10px;font-size:12px;min-height:0">Thoát</button>
 </div>
 
-<div class="app">
-  <aside class="side">
-    <div class="brand">
-      <b>JAPANESE LAB</b>
-      <span>日本語ラボ · JLPT MASTER</span>
+<header class="top">
+  <div class="in">
+    <div class="brand"><span class="dot"></span><span class="lbl">JAPANESE LAB</span><small>日本語ラボ</small></div>
+    <div class="sp">
+      <select id="lvsel" title="Cấp độ">
+        <option value="N3">N3</option>
+        <option value="N2">N2</option>
+        <option value="N1">N1</option>
+      </select>
+      <button class="icb" id="furiBtn" title="Hiện / ẩn furigana">ふ</button>
+      <button class="icb" id="themeBtn" title="Sáng / tối">☾</button>
+      <button id="whoami" title="Tài khoản"></button>
     </div>
-    <div class="card whoami" id="whoami" style="padding:10px;margin-bottom:12px;cursor:pointer"></div>
-    <select class="inp" id="lvsel" style="margin-bottom:14px">
-      <option value="N3">N3 – 中級</option>
-      <option value="N2">N2 – 中上級</option>
-      <option value="N1">N1 – 上級</option>
-    </select>
-    <nav class="nav">
-      <button data-p="dash"><span class="ic jp">家</span>Trang chính</button>
-      <div class="sep">Kiến thức nền</div>
-      <button data-p="grammar"><span class="ic jp">文</span>Ngữ pháp 文法</button>
-      <button data-p="compare"><span class="ic jp">比</span>So sánh ngữ pháp</button>
-      <button data-p="vocab"><span class="ic jp">語</span>Từ vựng 語彙</button>
-      <button data-p="kanji"><span class="ic jp">漢</span>Kanji 漢字</button>
-      <div class="sep">Bốn kỹ năng thi</div>
-      <button data-p="reading"><span class="ic jp">読</span>Đọc hiểu 読解</button>
-      <button data-p="listening"><span class="ic jp">聴</span>Nghe hiểu 聴解</button>
-      <button data-p="order"><span class="ic jp">組</span>Sắp xếp câu 組み立て</button>
-      <button data-p="dictation"><span class="ic jp">書</span>Chính tả 書き取り</button>
-      <div class="sep">Ghi nhớ lâu dài</div>
-      <button data-p="review"><span class="ic jp">復</span>Ôn tập SRS 復習</button>
-      <button data-p="errors"><span class="ic jp">誤</span>Sổ lỗi 間違い</button>
-      <div class="sep">Luyện thi & theo dõi</div>
-      <button data-p="mock"><span class="ic jp">試</span>Thi thử 模擬試験</button>
-      <button data-p="progress"><span class="ic jp">進</span>Tiến độ 進捗</button>
-      <button data-p="rank"><span class="ic jp">位</span>Xếp hạng ランキング</button>
-      <button data-p="account"><span class="ic jp">人</span>Tài khoản</button>
-      <button data-p="settings"><span class="ic jp">設</span>Cài đặt</button>
-    </nav>
-    <div class="side-foot">
-      <button class="btn out" id="themeBtn">☾ Tối</button>
-      <button class="btn out" id="furiBtn">ふ Furigana</button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="nav" id="nav">
+    <div class="in">
+      <div class="sep">Học mỗi ngày</div>
+      <button data-p="dash"><span class="ic">家</span><span class="lb">Trang chính</span></button>
+      <button data-p="grammar"><span class="ic">文</span><span class="lb">Ngữ pháp</span></button>
+      <button data-p="vocab"><span class="ic">語</span><span class="lb">Từ vựng</span></button>
+      <button data-p="reading"><span class="ic">読</span><span class="lb">Đọc hiểu</span></button>
+      <button data-p="review"><span class="ic">復</span><span class="lb">Ôn tập</span><span id="dueBadge"></span></button>
+      <button data-p="more"><span class="ic">⋯</span><span class="lb">Thêm</span></button>
     </div>
-  </aside>
+    <div class="in navx">
+      <div class="sep">Kỹ năng khác</div>
+      <button data-p="compare"><span class="ic">比</span><span class="lb">So sánh ngữ pháp</span></button>
+      <button data-p="kanji"><span class="ic">漢</span><span class="lb">Kanji</span></button>
+      <button data-p="listening"><span class="ic">聴</span><span class="lb">Nghe hiểu</span></button>
+      <button data-p="order"><span class="ic">組</span><span class="lb">Sắp xếp câu</span></button>
+      <button data-p="dictation"><span class="ic">書</span><span class="lb">Chính tả</span></button>
+      <div class="sep">Theo dõi</div>
+      <button data-p="errors"><span class="ic">誤</span><span class="lb">Sổ lỗi</span></button>
+      <button data-p="mock"><span class="ic">試</span><span class="lb">Thi thử</span></button>
+      <button data-p="progress"><span class="ic">進</span><span class="lb">Tiến độ</span></button>
+      <button data-p="rank"><span class="ic">位</span><span class="lb">Xếp hạng</span></button>
+      <button data-p="account"><span class="ic">人</span><span class="lb">Tài khoản</span></button>
+      <button data-p="settings"><span class="ic">設</span><span class="lb">Cài đặt</span></button>
+    </div>
+  </nav>
   <main class="main" id="view"></main>
 </div>
 <div class="toast" id="toast"></div>
