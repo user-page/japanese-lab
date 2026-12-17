@@ -154,3 +154,63 @@ function viewOnline(){
   h+='</div><p class="muted" style="margin-top:10px">Bảng hiện 50 người điểm cao nhất, cập nhật khi bạn kết thúc một phiên học hoặc bấm Đồng bộ lại.</p>';
   return h;
 }
+
+
+/* ============================================================
+   SAO LƯU TIẾN ĐỘ LÊN ĐÁM MÂY (tùy chọn, cần đăng nhập Firebase)
+   Lưu toàn bộ hồ sơ: XP, lịch ôn SRS, sổ lỗi, lịch sử buổi học.
+   Mỗi tài khoản Firebase giữ một bản sao lưu cho mỗi hồ sơ trong máy.
+   ============================================================ */
+const BCOL="backups_jp";
+function backupPayload(){
+  const copy=JSON.parse(JSON.stringify(S));
+  if(copy.log&&copy.log.length>600) copy.log=copy.log.slice(-600);   // giữ 600 câu gần nhất cho gọn
+  return JSON.stringify(copy);
+}
+function fmtBytes(n){ return n>=1048576?(n/1048576).toFixed(2)+" MB":Math.round(n/1024)+" KB"; }
+async function fbBackupUp(){
+  if(FB.state!=="ready"||!FB.user) return toast("Hãy đăng nhập ở mục Xếp hạng → Toàn cầu trước");
+  const data=backupPayload();
+  if(data.length>900000) return toast("Dữ liệu quá lớn ("+fmtBytes(data.length)+") — hãy dùng Xuất JSON trong Cài đặt");
+  FB.busy=true; PAGES.account();
+  try{
+    await FB.api.setDoc(FB.api.doc(FB.db,BCOL,FB.user.uid+"__"+USER),
+      {owner:FB.user.uid, profile:USER, data:data, size:data.length, at:FB.api.serverTimestamp()});
+    S.backup={at:new Date().toISOString().slice(0,16).replace("T"," "), by:(S.online&&S.online.email)||""};
+    save(); toast("Đã sao lưu "+fmtBytes(data.length)+" lên đám mây");
+  }catch(e){ toast("Sao lưu lỗi: "+fbErrVi(e)); }
+  FB.busy=false; PAGES.account();
+}
+async function fbBackupDown(){
+  if(FB.state!=="ready"||!FB.user) return toast("Hãy đăng nhập ở mục Xếp hạng → Toàn cầu trước");
+  FB.busy=true; PAGES.account();
+  try{
+    const snap=await FB.api.getDoc(FB.api.doc(FB.db,BCOL,FB.user.uid+"__"+USER));
+    if(!snap.exists()){ toast("Chưa có bản sao lưu nào cho hồ sơ "+USER); }
+    else{
+      const d=snap.data();
+      if(!confirm("Khôi phục bản sao lưu ("+fmtBytes(d.size||0)+") vào hồ sơ \""+USER+"\"?\nTiến độ hiện tại của hồ sơ này sẽ bị ghi đè.")){ FB.busy=false; return PAGES.account(); }
+      const r=JSON.parse(d.data);
+      S=Object.assign(clone(DEFAULT), r); save(); applyPrefs(); toast("Đã khôi phục tiến độ từ đám mây");
+      FB.busy=false; return go("dash");
+    }
+  }catch(e){ toast("Khôi phục lỗi: "+fbErrVi(e)); }
+  FB.busy=false; PAGES.account();
+}
+function viewBackup(){
+  if(!fbConfigured()) return "";
+  if(FB.state==="off"){ fbInit().then(()=>{ if(S.page==="account") PAGES.account(); }); }
+  const signed=FB.state==="ready"&&FB.user;
+  return '<h2>Sao lưu đám mây</h2><div class="card">'+
+    (signed
+      ? '<p class="muted" style="margin-top:0">Đang đăng nhập bằng <b>'+esc((S.online&&S.online.email)||"")+'</b>. '+
+        'Bản sao lưu gồm XP, lịch ôn SRS, sổ lỗi và lịch sử buổi học của hồ sơ <b>'+esc(USER)+'</b>.</p>'+
+        (S.backup&&S.backup.at?'<div class="chip ok" style="margin-bottom:10px">Lần sao lưu gần nhất: '+esc(S.backup.at)+'</div>':
+          '<div class="chip warn" style="margin-bottom:10px">Chưa sao lưu lần nào</div>')+
+        '<div class="wrap"><button class="btn" onclick="fbBackupUp()"'+(FB.busy?" disabled":"")+'>⬆ Sao lưu ngay</button>'+
+        '<button class="btn out" onclick="fbBackupDown()"'+(FB.busy?" disabled":"")+'>⬇ Khôi phục về máy này</button></div>'
+      : '<p class="muted" style="margin-top:0">Đăng nhập ở mục <b>Xếp hạng → 🌐 Toàn cầu</b> rồi quay lại đây để sao lưu tiến độ lên đám mây, '+
+        'mở máy khác hoặc điện thoại là khôi phục lại được.</p>'+
+        '<button class="btn out" onclick="go(\'rank\')">Tới trang Xếp hạng →</button>')+
+    '</div>';
+}

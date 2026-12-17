@@ -14,7 +14,7 @@ const DAY = 864e5;
 const DEFAULT = {
   lv:"N3", theme:"light", furi:true, page:"dash",
   goal:20, daily:{date:null,done:0,bonus:0}, streak:{last:null,n:0},
-  srs:{}, stats:{}, errors:[], log:[], notes:{},
+  srs:{}, stats:{}, errors:[], log:[], notes:{}, sessions:[], backup:{at:"",by:""},
   xp:0, xpHist:{}, badges:{}, online:null, exam:{date:"",target:"N3"}, created:"", xmas:"auto"
 };
 /* ---- nhiều tài khoản trên cùng một máy ---- */
@@ -109,6 +109,17 @@ function logError(e){
   if(ex){ ex.n++; ex.date=today(); ex.user=e.user; }
   else { S.errors.unshift(Object.assign({n:1,date:today()},e)); }
   if(S.errors.length>400) S.errors.length=400;
+  save();
+}
+const KIND={quiz:"Luyện tập",review:"Ôn tập SRS",reading:"Đọc hiểu",listening:"Nghe hiểu",
+  dictation:"Chính tả",order:"Sắp xếp câu",flash:"Flashcard",mock:"Thi thử"};
+function logSession(k,o){
+  S.sessions=S.sessions||[];
+  const n=new Date();
+  S.sessions.unshift(Object.assign({d:today(),
+    t:String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0"),
+    k:k, lv:S.lv, n:0, ok:0, xp:0, min:1, title:""}, o));
+  if(S.sessions.length>300) S.sessions.length=300;
   save();
 }
 function recordAnswer(kind, lv, ok){ const s=stat(lv,kind); s.t++; if(ok)s.c++; S.log.push({d:today(),k:kind,lv,ok:ok?1:0}); if(S.log.length>2000)S.log.shift(); }
@@ -227,7 +238,7 @@ let Q = null;
 function startQuiz(items,opts){
   opts=opts||{};
   if(!items.length){ toast("Chưa có câu hỏi phù hợp"); return; }
-  Q={items, i:0, ok:0, wrong:[], title:opts.title||"Luyện tập", srs:opts.srs!==false, t0:Date.now(), limit:opts.limit||0, back:opts.back||S.page};
+  Q={items, i:0, ok:0, wrong:[], title:opts.title||"Luyện tập", srs:opts.srs!==false, t0:Date.now(), limit:opts.limit||0, back:opts.back||S.page, xp0:S.xp||0, kind:opts.kind||"quiz"};
   if(opts.focus){ document.body.classList.add("focusing"); startFocusTimer(opts.limit); }
   S.page="quiz"; renderQuiz();
 }
@@ -287,6 +298,7 @@ function nextQ(){ Q.i++; renderQuiz(); }
 function renderQuizDone(){
   const n=Q.i||Q.items.length, acc=n?Math.round(Q.ok/n*100):0;
   const mins=Math.max(1,Math.round((Date.now()-Q.t0)/60000));
+  if(!Q.logged&&n){ Q.logged=1; logSession(Q.kind,{n:n,ok:Q.ok,xp:(S.xp||0)-(Q.xp0||0),min:mins,title:Q.title,lv:Q.items[0]&&Q.items[0].lv||S.lv}); }
   const wrong=Q.wrong;
   $("#view").innerHTML=`<div class="study">
     <div class="card" style="text-align:center">
@@ -401,6 +413,13 @@ PAGES.dash = ()=>{
       <p class="muted" style="margin-top:0">10 câu trộn ngữ pháp · từ vựng · kanji, có tính giờ 10 phút, chế độ tập trung.</p>
       <button class="btn shu" id="challenge">Bắt đầu thử thách</button>
       <hr class="hr">
+      <h3 style="margin:0 0 8px">🕘 Buổi học gần đây</h3>
+      ${(S.sessions||[]).length?`<div style="margin-bottom:12px">${(S.sessions||[]).slice(0,3).map(x=>
+        `<div class="row" style="font-size:12.5px;margin-bottom:5px"><span class="muted" style="width:72px">${esc(dayLabel(x.d).slice(0,8))} ${esc(x.t||"")}</span>
+         <span style="flex:1">${esc(KIND[x.k]||x.k)}</span>
+         <span class="muted">${x.ok}/${x.n}${x.xp?` · +${x.xp} XP`:""}</span></div>`).join("")}
+        <button class="btn out" data-go="history" style="margin-top:4px">Xem toàn bộ lịch sử →</button></div>`
+        :`<p class="muted" style="margin-top:0">Chưa có buổi nào. Học xong một phiên là nó hiện ở đây.</p>`}
       <h3 style="margin:0 0 8px">🧩 Dạng bài khác</h3>
       <div class="wrap" style="margin-bottom:12px">
         <button class="btn out" data-go="order">文の組み立て · Sắp xếp câu</button>
@@ -587,7 +606,9 @@ function flashcards(list){
     $("#x").onclick=()=>go("vocab");
     $$(".srs button").forEach(b=>b.onclick=()=>{
       srsRate("v:"+v.w,+b.dataset.q,{type:"vocab",id:v.w,lv:v.lv}); touchDaily(1);
-      i++; flipped=false; if(i>=cards.length){toast("Xong bộ thẻ!");go("vocab");}else draw();
+      i++; flipped=false;
+      if(i>=cards.length){ logSession("flash",{n:cards.length,ok:cards.length,xp:0,lv:S.lv,title:"Flashcard từ vựng"});
+        toast("Xong bộ thẻ!");go("vocab");} else draw();
     });
   };
   S.page="fc"; PAGES.fc=draw; draw();
@@ -668,7 +689,7 @@ PAGES.reading=(id)=>{
   $$("[data-pid]").forEach(b=>b.onclick=()=>go("reading",b.dataset.pid));
 };
 function reader(p){
-  let mode="learn", answers={}, submitted=false, left=p.time, tmr=null, hi=null;
+  let mode="learn", answers={}, submitted=false, left=p.time, tmr=null, hi=null, rdT0=Date.now();
   const body=()=>{
     const full=p.text.join("");
     const draw=()=>{
@@ -734,6 +755,9 @@ function reader(p){
         if(!good) logError({key:"r:"+p.id+":"+qi,kind:"reading",lv:p.lv,q:"【"+p.title+"】問"+(qi+1)+" "+q.q,opts:q.o,user:q.o[answers[qi]]||"(bỏ trống)",ans:q.o[q.a],exp:q.exps[q.a]+" ｜ Căn cứ: "+q.supp,link:{page:"reading",id:p.id}});
       });
       touchDaily(p.qs.length);
+      if(ok) addXP(ok*xpFor(p.lv),"đọc hiểu");
+      logSession("reading",{n:p.qs.length,ok:ok,xp:ok*xpFor(p.lv),lv:p.lv,title:p.title,
+        min:Math.max(1,Math.round((Date.now()-(rdT0||Date.now()))/60000))});
       S.notes["rd:"+p.id]={pct:Math.round(ok/p.qs.length*100),date:today()}; save();
       draw();
     };
@@ -815,6 +839,8 @@ function listenItem(l){
     $$(".opt[data-i]").forEach(b=>b.onclick=()=>{
       picked=+b.dataset.i; done=true; const ok=picked===l.a;
       recordAnswer("listening",l.lv,ok); touchDaily(1);
+      if(ok) addXP(xpFor(l.lv),"nghe hiểu");
+      logSession("listening",{n:1,ok:ok?1:0,xp:ok?xpFor(l.lv):0,lv:l.lv,title:l.type});
       srsRate("l:"+l.id, ok?2:0, {type:"listening",id:l.id,lv:l.lv});
       if(!ok) logError({key:"l:"+l.id,kind:"listening",lv:l.lv,q:"【聴解】"+l.q,opts:l.o,user:l.o[picked],ans:l.o[l.a],exp:l.e,link:{page:"listening"}});
       draw();
@@ -858,7 +884,7 @@ PAGES.mock=()=>{
     <p class="muted" style="margin-bottom:0">Thời lượng và điểm chuẩn tham khảo theo cấu trúc JLPT hiện hành; hãy kiểm tra lại trên trang chính thức jlpt.jp trước kỳ thi.</p></div>`;
   $("#full").onclick=()=>{
     const qs=shuffle([].concat(pick(I.v,10).map(v=>gQVocab(v)),pick(I.g,7).map(gQGrammar),pick(I.c,3).map(gQCompare),pick(I.k,3).map(k=>gQKanji(k))));
-    startQuiz(qs,{title:"模擬試験 "+S.lv,focus:true,limit:25,srs:false});
+    startQuiz(qs,{title:"模擬試験 "+S.lv,focus:true,limit:25,srs:false,kind:"mock"});
   };
   $$("[data-sec]").forEach(b=>b.onclick=()=>{
     const s=b.dataset.sec;
@@ -910,7 +936,7 @@ PAGES.review=()=>{
 function runReview(cards){
   const qs=cards.map(c=>qFromKey(c.key)).filter(Boolean);
   if(!qs.length) return toast("Các thẻ này là bài đọc/nghe — hãy mở lại bài tương ứng");
-  startQuiz(shuffle(qs),{title:"復習 Ôn tập",back:"review"});
+  startQuiz(shuffle(qs),{title:"復習 Ôn tập",back:"review",kind:"review"});
 }
 
 /* ============ ERROR BANK ============ */
@@ -998,7 +1024,8 @@ PAGES.settings=()=>{
       </select></div>
     </div>
     <div class="card"><h3 style="margin-top:0">Dữ liệu</h3>
-      <p class="muted">Tiến độ của tài khoản <b>${esc(USER)}</b> lưu riêng trong trình duyệt này. Hãy xuất file để sao lưu hoặc chuyển máy.</p>
+      <p class="muted">Tiến độ của tài khoản <b>${esc(USER)}</b> — gồm XP, lịch ôn SRS, sổ lỗi và <b>lịch sử ${(S.sessions||[]).length} buổi học</b> — lưu riêng trong trình duyệt này.
+      Xóa dữ liệu trình duyệt hoặc đổi tên miền là mất, nên hãy xuất file định kỳ${S.backup&&S.backup.at?` (sao lưu đám mây gần nhất: ${esc(S.backup.at)})`:""}.</p>
       <div class="wrap"><button class="btn out" id="exp">⬇ Xuất tiến độ (JSON)</button>
         <button class="btn out" id="expv">⬇ Xuất từ vựng (CSV)</button>
         <label class="btn out" style="cursor:pointer">⬆ Nhập JSON<input type="file" id="imp" accept=".json" hidden></label>
@@ -1068,6 +1095,7 @@ const MORE=[
   {p:"dictation",i:"書", n:"Chính tả",         d:"Nghe rồi gõ lại câu"},
   {p:"errors",   i:"誤", n:"Sổ lỗi",           d:"Mọi câu đã làm sai, luyện lại"},
   {p:"mock",     i:"試", n:"Thi thử",          d:"Đề mô phỏng theo cấu trúc JLPT"},
+  {p:"history",  i:"履", n:"Lịch sử đã học",   d:"Nhật ký từng buổi, xuất CSV"},
   {p:"progress", i:"進", n:"Tiến độ",          d:"Thống kê theo cấp và kỹ năng"},
   {p:"rank",     i:"位", n:"Xếp hạng",         d:"XP, bậc và bảng xếp hạng"},
   {p:"account",  i:"人", n:"Tài khoản",        d:"Hồ sơ, huy hiệu, mục tiêu thi"},
@@ -1084,6 +1112,61 @@ PAGES.more=()=>{
       <div class="sub">${esc(m.d)}</div></div>
     <span class="muted" style="font-size:17px">›</span></button>`).join("")}</div>`;
   $$("[data-m]").forEach(b=>b.onclick=()=>go(b.dataset.m));
+};
+
+/* ============ LỊCH SỬ HỌC ============ */
+let hFilter="all";
+function dayLabel(d){
+  const t=today();
+  const y=new Date(Date.now()-DAY);
+  const ys=y.getFullYear()+"-"+String(y.getMonth()+1).padStart(2,"0")+"-"+String(y.getDate()).padStart(2,"0");
+  if(d===t) return "Hôm nay";
+  if(d===ys) return "Hôm qua";
+  const [Y,M,D]=d.split("-"); return D+"/"+M+"/"+Y;
+}
+PAGES.history=()=>{
+  const all=(S.sessions||[]);
+  const list=all.filter(x=>hFilter==="all"||x.k===hFilter);
+  const sum=list.reduce((a,x)=>({n:a.n+(x.n||0),ok:a.ok+(x.ok||0),xp:a.xp+(x.xp||0),min:a.min+(x.min||0)}),{n:0,ok:0,xp:0,min:0});
+  const days=[...new Set(list.map(x=>x.d))];
+  const byDay={}; list.forEach(x=>{(byDay[x.d]=byDay[x.d]||[]).push(x)});
+  const kinds=[["all","Tất cả"]].concat(Object.keys(KIND).filter(k=>all.some(x=>x.k===k)).map(k=>[k,KIND[k]]));
+  $("#view").innerHTML=`<div class="topbar"><div>
+    <h1>学習履歴<span class="jpsub">Lịch sử đã học</span></h1>
+    <p class="lead">${all.length} buổi đã ghi · lưu riêng cho tài khoản <b>${esc(USER)}</b></p></div>
+    <div class="wrap">
+      <button class="btn out" id="csv" ${all.length?"":"disabled"}>⬇ Xuất CSV</button>
+      <button class="btn out" id="toProg">Xem tiến độ →</button></div></div>
+  <div class="grid g4">
+    <div class="card stat"><div class="n">${list.length}</div><div class="l">Buổi học</div></div>
+    <div class="card stat"><div class="n">${sum.n}</div><div class="l">Câu đã làm</div></div>
+    <div class="card stat"><div class="n">${sum.n?Math.round(sum.ok/sum.n*100):0}%</div><div class="l">Tỉ lệ đúng</div></div>
+    <div class="card stat"><div class="n">${sum.min>=60?(sum.min/60).toFixed(1)+"h":sum.min+"′"}</div><div class="l">Thời gian học</div></div>
+  </div>
+  <div class="wrap" style="margin:16px 0 12px">
+    <div class="seg">${kinds.map(([k,l])=>`<button data-k="${k}" class="${hFilter===k?"on":""}">${esc(l)}</button>`).join("")}</div>
+  </div>
+  ${days.length?days.map(d=>{
+    const rows=byDay[d];
+    const t=rows.reduce((a,x)=>({n:a.n+(x.n||0),ok:a.ok+(x.ok||0),xp:a.xp+(x.xp||0),min:a.min+(x.min||0)}),{n:0,ok:0,xp:0,min:0});
+    return `<h2 style="margin-bottom:8px">${esc(dayLabel(d))}
+      <span class="chip">${t.n} câu · ${t.n?Math.round(t.ok/t.n*100):0}% · ${t.min}′${t.xp?` · +${t.xp} XP`:""}</span></h2>
+    <div class="ilist">${rows.map(x=>{
+      const acc=x.n?Math.round(x.ok/x.n*100):0;
+      return `<div class="item" style="cursor:default">
+        <span class="muted" style="width:42px;font-variant-numeric:tabular-nums">${esc(x.t||"")}</span>
+        <div style="flex:1;min-width:0">
+          <div class="ttl" style="font-family:var(--f);font-size:14.5px">${esc(KIND[x.k]||x.k)}${x.title?` · <span class="muted" style="font-weight:500">${esc(String(x.title).slice(0,38))}</span>`:""}</div>
+          <div class="sub">${x.n} câu · ${x.ok} đúng · ${x.min}′${x.xp?` · +${x.xp} XP`:""}</div></div>
+        <span class="chip ${acc>=80?"ok":acc>=60?"warn":"shu"}">${acc}%</span>
+        <span class="chip ai">${esc(x.lv||"")}</span></div>`}).join("")}</div>`}).join("")
+    :`<div class="empty">Chưa có buổi nào được ghi. Lịch sử bắt đầu được lưu từ lúc bạn học buổi tiếp theo.</div>`}`;
+  $$("[data-k]").forEach(b=>b.onclick=()=>{hFilter=b.dataset.k;PAGES.history();});
+  $("#toProg").onclick=()=>go("progress");
+  const c=$("#csv"); if(all.length) c.onclick=()=>dl("jlab-lich-su-"+USER+"-"+today()+".csv",
+    "\ufeff"+["ngay,gio,loai,cap,so_cau,so_dung,ti_le,phut,xp,ghi_chu"].concat(
+      all.map(x=>[x.d,x.t,KIND[x.k]||x.k,x.lv,x.n,x.ok,(x.n?Math.round(x.ok/x.n*100):0)+"%",x.min,x.xp,x.title||""]
+        .map(v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"').join(","))).join("\n"));
 };
 
 /* ============ XP · BẬC · HUY HIỆU ============ */
@@ -1175,7 +1258,7 @@ PAGES.dictation=()=>{
   $$("[data-d]").forEach(b=>b.onclick=()=>runDictation([DICT.find(x=>x.id===b.dataset.d)]));
 };
 function runDictation(items){
-  let i=0, shown=false, checked=null, ok=0;
+  let i=0, shown=false, checked=null, ok=0, dT0=Date.now();
   const draw=()=>{
     const d=items[i];
     $("#view").innerHTML=`<div class="study">
@@ -1226,7 +1309,10 @@ function runDictation(items){
     }else{
       $("#again").onclick=()=>speak(d.j);
       $("#next").onclick=()=>{ i++; shown=false; checked=null;
-        if(i>=items.length){ checkBadges(); toast("Xong "+ok+"/"+items.length+" câu"); go("dictation"); } else draw(); };
+        if(i>=items.length){ checkBadges();
+          logSession("dictation",{n:items.length,ok:ok,xp:ok*xpFor(items[0].lv),lv:items[0].lv,
+            min:Math.max(1,Math.round((Date.now()-dT0)/60000))});
+          toast("Xong "+ok+"/"+items.length+" câu"); go("dictation"); } else draw(); };
     }
   };
   S.page="dict"; PAGES.dict=draw; draw();
@@ -1260,7 +1346,7 @@ PAGES.order=()=>{
   $$("[data-o]").forEach(b=>b.onclick=()=>runOrder([ORDER.find(x=>x.id===b.dataset.o)]));
 };
 function runOrder(items){
-  let i=0, chosen=[], pool=[], checked=null, ok=0;
+  let i=0, chosen=[], pool=[], checked=null, ok=0, oT0=Date.now();
   const load1=()=>{ chosen=[]; checked=null; pool=shuffle(items[i].chunks.map((t,k)=>({t,k}))); };
   const draw=()=>{
     const o=items[i];
@@ -1298,7 +1384,10 @@ function runOrder(items){
         draw();
       };
     }else{
-      $("#next").onclick=()=>{ i++; if(i>=items.length){ checkBadges(); toast("Xong "+ok+"/"+items.length+" câu"); go("order"); } else { load1(); draw(); } };
+      $("#next").onclick=()=>{ i++; if(i>=items.length){ checkBadges();
+        logSession("order",{n:items.length,ok:ok,xp:ok*xpFor(items[0].lv),lv:items[0].lv,
+          min:Math.max(1,Math.round((Date.now()-oT0)/60000))});
+        toast("Xong "+ok+"/"+items.length+" câu"); go("order"); } else { load1(); draw(); } };
     }
   };
   load1(); S.page="ord"; PAGES.ord=draw; draw();
@@ -1347,6 +1436,8 @@ PAGES.account=()=>{
     return `<div class="card" style="${g?"":"opacity:.45"}"><div style="font-size:26px">${b.i}</div>
       <b style="font-size:13.5px">${esc(b.n)}</b><div class="muted">${esc(b.d)}</div>
       ${g?`<div class="chip ok" style="margin-top:7px">đạt ${g}</div>`:""}</div>`}).join("")}</div>
+
+  ${typeof viewBackup==="function"?viewBackup():""}
 
   <h2>Tài khoản trên máy này</h2>
   <div class="ilist">${list.map(u=>{const st=userState(u)||{}; const rr=rankOf(st.xp||0).r;
