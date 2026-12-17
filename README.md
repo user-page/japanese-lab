@@ -77,6 +77,21 @@ cả khi mở trực tiếp bằng `file://`, không cần fetch.
   JLPT; **không phải đề thi JLPT chính thức** và không sao chép giáo trình có bản
   quyền. Điểm hiển thị là điểm luyện tập, không phải điểm quy đổi chính thức.
 
+## Riêng tư & kết nối mạng
+
+Mặc định app chạy **hoàn toàn trong máy**: không gọi API, không analytics, không telemetry.
+Mở trang chỉ tải các tệp tĩnh của chính nó. Toàn bộ phần Firebase nằm sau công tắc
+**Cài đặt → Kết nối mạng**, mặc định tắt; khi tắt thì SDK Firebase còn không được nạp.
+
+Khi bạn tự bật, trang liên lạc với đúng ba địa chỉ của Google:
+`identitytoolkit.googleapis.com` (đăng nhập), `securetoken.googleapis.com` (làm mới phiên)
+và `firestore.googleapis.com` (lưu tiến độ). Nội dung gửi đi chỉ gồm dữ liệu học: XP, lịch ôn,
+sổ lỗi, lịch sử buổi học. Nếu dùng máy cơ quan, hãy hỏi IT trước khi bật.
+
+Phần nghe và chính tả dùng Web Speech API của trình duyệt; giọng hệ thống (Microsoft/Apple)
+đọc ngoại tuyến, nhưng vài giọng của Google/Edge phát qua mạng — không muốn thì chọn giọng
+hệ thống hoặc bỏ qua hai phần đó.
+
 ## Đồng bộ nhiều thiết bị & đua rank (tùy chọn, qua Firebase)
 
 Mặc định mọi thứ chỉ nằm trong trình duyệt. Đăng nhập Firebase một lần sẽ mở hai thứ:

@@ -15,7 +15,7 @@ const DEFAULT = {
   lv:"N3", theme:"light", furi:true, page:"dash",
   goal:20, daily:{date:null,done:0,bonus:0}, streak:{last:null,n:0},
   srs:{}, stats:{}, errors:[], log:[], notes:{}, sessions:[], backup:{at:"",by:""},
-  xp:0, xpHist:{}, badges:{}, online:null, exam:{date:"",target:"N3"}, created:"", xmas:"auto"
+  xp:0, xpHist:{}, badges:{}, online:null, exam:{date:"",target:"N3"}, created:"", xmas:"auto", cloud:"off"
 };
 /* ---- nhiều tài khoản trên cùng một máy ---- */
 const UKEY="jlab.users", AKEY="jlab.active";
@@ -1017,6 +1017,14 @@ PAGES.settings=()=>{
       <input class="inp" id="goal" type="number" min="5" max="200" value="${S.goal}" style="margin:6px 0 14px">
       <div class="row"><input type="checkbox" id="furi" ${S.furi?"checked":""}><label for="furi">Hiện furigana / cách đọc kana</label></div>
       <div class="row" style="margin-top:8px"><input type="checkbox" id="dark" ${S.theme==="dark"?"checked":""}><label for="dark" style="text-transform:none;font-weight:500;font-size:13.5px;letter-spacing:0;margin:0">Chế độ tối (Dark Mode)</label></div>
+      <div style="margin-top:12px"><label class="muted">Kết nối mạng</label>
+      <select class="inp" id="cloudSel">
+        <option value="off" ${(S.cloud||"off")==="off"?"selected":""}>Chỉ trong máy — không gọi ra ngoài</option>
+        <option value="on" ${S.cloud==="on"?"selected":""}>Cho phép Firebase (đồng bộ + xếp hạng)</option>
+      </select>
+      <p class="muted" style="margin-top:6px">${(S.cloud||"off")==="off"
+        ? "Đang ở chế độ chỉ-trong-máy: trang không gửi bất kỳ dữ liệu nào đi đâu cả. Đồng bộ và bảng xếp hạng tắt."
+        : "Khi bật, trang kết nối tới identitytoolkit.googleapis.com (đăng nhập), securetoken.googleapis.com (làm mới phiên) và firestore.googleapis.com (lưu tiến độ). Chỉ gửi dữ liệu học của bạn."}</p></div>
       <div style="margin-top:12px"><label class="muted">Trang trí Giáng sinh</label>
       <select class="inp" id="xmasSel">
         <option value="auto" ${(S.xmas||"auto")==="auto"?"selected":""}>Tự động (1/12 – 6/1)</option>
@@ -1040,6 +1048,12 @@ PAGES.settings=()=>{
   $("#goal").onchange=e=>{S.goal=Math.max(5,+e.target.value||20);save();toast("Đã lưu mục tiêu");};
   $("#furi").onchange=e=>{S.furi=e.target.checked;applyPrefs();save();};
   $("#dark").onchange=e=>{S.theme=e.target.checked?"dark":"light";applyPrefs();save();};
+  $("#cloudSel").onchange=e=>{
+    S.cloud=e.target.value; save();
+    if(S.cloud==="off"){ if(typeof fbShutdown==="function") fbShutdown(); toast("Đã tắt mọi kết nối ra ngoài"); }
+    else { toast("Đã cho phép kết nối Firebase"); if(typeof fbInit==="function") fbInit(); }
+    PAGES.settings();
+  };
   $("#xmasSel").onchange=e=>{S.xmas=e.target.value;save();applyPrefs();PAGES.settings();toast(xmasOn()?"Đã bật trang trí Giáng sinh":"Đã tắt trang trí");};
   $("#exp").onclick=()=>dl("jlab-progress-"+today()+".json",JSON.stringify(S,null,1));
   $("#expv").onclick=()=>dl("jlab-vocab.csv","﻿"+["word,reading,level,pos,category,vietnamese,japanese_def,example"].concat(

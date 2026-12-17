@@ -10,8 +10,14 @@ const SDK_CDN="https://www.gstatic.com/firebasejs/11.1.0/";
 const COL="players_jp";
 
 function fbConfigured(){ const c=window.FIREBASE_CONFIG; return !!(c&&c.apiKey&&c.projectId&&c.appId); }
+function cloudAllowed(){ return (S&&S.cloud)==="on"; }
+function fbShutdown(){
+  try{ if(FB.auth&&FB.api&&FB.user) FB.api.signOut(FB.auth); }catch(e){}
+  clearTimeout(SYNC.timer); FB.state="off"; FB.user=null; FB.rows=[]; FB.api=null; FB.auth=null; FB.db=null;
+}
 async function fbInit(){
-  if(FB.state!=="off") return FB.state;
+  if(!cloudAllowed()){ FB.state="disabled"; return FB.state; }   /* chưa cho phép: không nạp SDK, không gọi mạng */
+  if(FB.state!=="off"&&FB.state!=="disabled") return FB.state;
   if(!fbConfigured()){ FB.state="unconfigured"; return FB.state; }
   FB.state="loading";
   try{
@@ -112,6 +118,14 @@ function fbAfterSession(){ if(FB.state==="ready"&&FB.user){ fbPush(true).then(()
 
 /* ---------- giao diện tab Toàn cầu ---------- */
 function viewOnline(){
+  if(!cloudAllowed())
+    return '<div class="card" style="margin-top:12px"><b style="font-size:15px">Trang đang chạy hoàn toàn trong máy bạn</b>'+
+      '<p class="muted" style="margin-top:6px">Chưa có bất kỳ kết nối nào được gửi đi. Nếu bật, trang sẽ liên lạc với ba địa chỉ của Google: '+
+      '<span class="jp">identitytoolkit.googleapis.com</span> (đăng nhập), <span class="jp">securetoken.googleapis.com</span> (làm mới phiên) và '+
+      '<span class="jp">firestore.googleapis.com</span> (lưu tiến độ). Nội dung gửi đi chỉ gồm dữ liệu học của bạn: XP, lịch ôn, sổ lỗi, lịch sử buổi học.</p>'+
+      '<p class="muted">Nếu đây là máy công ty, hãy hỏi bộ phận IT trước khi bật.</p>'+
+      '<button class="btn" onclick="S.cloud=\'on\';save();fbInit().then(()=>render());toast(\'Đã cho phép kết nối Firebase\')">Bật kết nối đám mây</button>'+
+      ' <button class="btn out" onclick="go(\'settings\')">Xem lại trong Cài đặt</button></div>';
   if(FB.state==="off"){ fbInit().then(()=>{ if(S.page==="rank") PAGES.rank(); }); }
   if(FB.state==="unconfigured")
     return '<div class="warnbox" style="margin-top:12px"><b>Chưa bật đua rank online.</b> Trang đang chạy hoàn toàn trong máy bạn. '+
@@ -336,6 +350,12 @@ async function loadCloudProfiles(){ CLOUD_PROFILES=await fbListProfiles(); if(S.
 
 function viewBackup(){
   if(!fbConfigured()) return "";
+  if(!cloudAllowed())
+    return '<h2>Đồng bộ giữa các thiết bị</h2><div class="card">'+
+      '<p class="muted" style="margin-top:0">Đang ở chế độ <b>chỉ trong máy</b>: trang không gửi dữ liệu đi đâu cả. '+
+      'Muốn đồng bộ máy tính với điện thoại thì bật kết nối trong <b>Cài đặt → Kết nối mạng</b>; '+
+      'không bật thì vẫn sao lưu tay được bằng Cài đặt → Xuất tiến độ (JSON).</p>'+
+      '<button class="btn out" onclick="go(\'settings\')">Mở Cài đặt →</button></div>';
   if(FB.state==="off"){ fbInit().then(()=>{ if(S.page==="account") PAGES.account(); }); }
   const signed=FB.state==="ready"&&FB.user;
   if(!signed)
