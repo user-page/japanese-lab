@@ -47,6 +47,23 @@ function pickUser(name,isNew){
   toast("Chào "+n+"! Tiến độ sẽ lưu riêng cho tên này.");
   return true;
 }
+function renameUser(oldName,newName){
+  const n=String(newName||"").trim().slice(0,24);
+  if(n.length<2) return toast("Tên cần ít nhất 2 ký tự");
+  if(n===oldName) return toast("Tên mới trùng tên cũ");
+  const list=users();
+  if(list.includes(n)) return toast("Đã có hồ sơ tên này");
+  try{
+    const raw=localStorage.getItem(skey(oldName));
+    if(raw) localStorage.setItem(skey(n),raw);
+    const bak=localStorage.getItem(skey(oldName)+"::bak");
+    if(bak) localStorage.setItem(skey(n)+"::bak",bak);
+    localStorage.removeItem(skey(oldName)); localStorage.removeItem(skey(oldName)+"::bak");
+  }catch(e){}
+  setUsers(list.map(u=>u===oldName?n:u));
+  if(USER===oldName){ try{ localStorage.setItem(AKEY,n) }catch(e){} USER=n; S=load(); }
+  save(); paintUser(); PAGES.account(); toast("Đã đổi tên thành "+n);
+}
 function signOutUser(){
   try{ localStorage.removeItem(AKEY) }catch(e){}
   if(typeof fbShutdown==="function"&&(S.cloud||"off")==="on") fbShutdown();
@@ -1517,8 +1534,9 @@ PAGES.account=()=>{
       ${u===USER?"":`<button class="btn out" data-sw="${esc(u)}">Chuyển sang</button>`}
       ${list.length>1&&u!==USER?`<button class="btn out" data-del="${esc(u)}" style="color:var(--shu)">Xóa</button>`:""}</div>`}).join("")}</div>
   <div class="wrap" style="margin-top:12px">
-    <input class="inp" id="newu" placeholder="Tên tài khoản mới" style="max-width:240px">
+    <input class="inp" id="newu" placeholder="Nhập tên…" style="max-width:220px">
     <button class="btn" id="addu">+ Thêm tài khoản</button>
+    <button class="btn out" id="rename">✎ Đổi tên hồ sơ này</button>
     <button class="btn out" id="logout">Đổi người học</button>
   </div>
   <p class="muted" style="margin-top:10px">Tiến độ lưu trong trình duyệt này. Mỗi tên miền có vùng lưu riêng, nên khi đổi sang tên miền khác hãy dùng Cài đặt → Xuất tiến độ để mang dữ liệu sang.</p>`;
@@ -1530,6 +1548,7 @@ PAGES.account=()=>{
     const l=users(); if(l.includes(n)) return toast("Tên này đã tồn tại");
     l.push(n); setUsers(l); switchUser(n);
   };
+  $("#rename").onclick=()=>renameUser(USER,$("#newu").value);
   $("#logout").onclick=()=>signOutUser();
   $$("[data-sw]").forEach(b=>b.onclick=()=>switchUser(b.dataset.sw));
   $$("[data-del]").forEach(b=>b.onclick=()=>{
