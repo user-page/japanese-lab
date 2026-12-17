@@ -392,3 +392,8 @@ body.focusing #deco,body.focusing #sky{display:none}
   #deco .snowman{left:auto;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));width:46px}
   #sky{display:none}
 }
+
+/* màn hình nhập tên trước khi vào học */
+body.gate .nav,body.gate .top .sp{display:none}
+body.gate{padding-bottom:30px}
+body.gate .shell{grid-template-columns:minmax(0,1fr);max-width:560px}

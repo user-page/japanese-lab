@@ -24,15 +24,64 @@ function setUsers(a){ try{ localStorage.setItem(UKEY, JSON.stringify(a)) }catch(
 let USER = "";
 function skey(u){ return "jlab.v1::"+(u||USER||"default") }
 function bootUsers(){
-  let list = users();
-  if(!list.length){
-    list = ["Tôi"]; setUsers(list);
-    const old = localStorage.getItem("jlab.v1");           // chuyển dữ liệu bản cũ sang tài khoản đầu tiên
-    if(old){ try{ localStorage.setItem(skey("Tôi"), old) }catch(e){} }
+  let list=users();
+  const legacy=localStorage.getItem("jlab.v1");
+  if(!list.length && legacy){                       /* dữ liệu từ bản cũ chưa có hồ sơ: giữ lại, đặt tên mặc định */
+    list=["Tôi"]; setUsers(list);
+    try{ localStorage.setItem(skey("Tôi"), legacy) }catch(e){}
+    try{ localStorage.setItem(AKEY,"Tôi") }catch(e){}
   }
-  USER = localStorage.getItem(AKEY) || list[0];
-  if(!list.includes(USER)){ USER = list[0]; }
-  try{ localStorage.setItem(AKEY, USER) }catch(e){}
+  const act=localStorage.getItem(AKEY);
+  USER = (act && list.includes(act)) ? act : "";     /* rỗng = chưa chọn, sẽ hiện màn hình nhập tên */
+}
+function pickUser(name,isNew){
+  const n=String(name||"").trim().slice(0,24);
+  if(n.length<2){ toast("Tên cần ít nhất 2 ký tự"); return false; }
+  const list=users();
+  if(isNew&&list.includes(n)){ toast("Tên này đã có, đang mở hồ sơ cũ"); }
+  if(!list.includes(n)){ list.push(n); setUsers(list); }
+  try{ localStorage.setItem(AKEY,n) }catch(e){}
+  USER=n; S=load(); if(!S.created){ S.created=today(); }
+  if(!S.exam||!S.exam.target) S.exam={date:"",target:S.lv||"N3"};
+  save(); document.body.classList.remove("gate"); applyPrefs(); go("dash");
+  toast("Chào "+n+"! Tiến độ sẽ lưu riêng cho tên này.");
+  return true;
+}
+function signOutUser(){
+  try{ localStorage.removeItem(AKEY) }catch(e){}
+  if(typeof fbShutdown==="function"&&(S.cloud||"off")==="on") fbShutdown();
+  USER=""; showGate();
+}
+function showGate(){
+  document.body.classList.add("gate");
+  const list=users();
+  $("#view").innerHTML=`<div class="study" style="max-width:460px;padding-top:18px">
+    <div style="text-align:center;margin-bottom:20px">
+      <div class="jp" style="font-size:40px;line-height:1.2">日本語ラボ</div>
+      <h1 style="margin-top:6px">Japanese Lab</h1>
+      <p class="lead">Luyện JLPT N3 · N2 · N1. Nhập tên để tiến độ, lịch ôn và sổ lỗi được lưu riêng cho bạn.</p>
+    </div>
+    ${list.length?`<div class="card" style="margin-bottom:14px">
+      <h3 style="margin-top:0">Tiếp tục học</h3>
+      <div class="ilist">${list.map(u=>{const st=userState(u)||{};const r=rankOf(st.xp||0).r;
+        return `<button class="item" data-u="${esc(u)}"><span style="font-size:22px">${r.i}</span>
+          <div style="flex:1"><div class="ttl" style="font-family:var(--f);font-size:15px">${esc(u)}</div>
+          <div class="sub">${esc(r.n)} · ${(st.xp||0).toLocaleString("vi-VN")} XP · chuỗi ${st.streak?st.streak.n:0} ngày</div></div>
+          <span class="muted" style="font-size:17px">›</span></button>`}).join("")}</div></div>`:""}
+    <div class="card">
+      <h3 style="margin-top:0">${list.length?"Hoặc tạo hồ sơ mới":"Bắt đầu"}</h3>
+      <label class="muted">Tên của bạn</label>
+      <input class="inp" id="gName" maxlength="24" placeholder="ví dụ: Linh" autocomplete="off">
+      <div style="margin-top:12px"><label class="muted">Cấp đang nhắm tới</label>
+        <select class="inp" id="gLv"><option>N3</option><option>N2</option><option>N1</option></select></div>
+      <button class="btn big" id="gGo" style="width:100%;margin-top:14px">Vào học →</button>
+      <p class="muted" style="margin-top:10px">Tên chỉ lưu trong trình duyệt này, không gửi đi đâu cả. Đổi người học bất cứ lúc nào ở trang Tài khoản.</p>
+    </div></div>`;
+  $$("[data-u]").forEach(b=>b.onclick=()=>pickUser(b.dataset.u,false));
+  const go1=()=>{ const lv=$("#gLv").value; if(pickUser($("#gName").value,true)){ S.lv=lv; S.exam={date:(S.exam||{}).date||"",target:lv}; save(); go("dash"); } };
+  $("#gGo").onclick=go1;
+  $("#gName").onkeydown=e=>{ if(e.key==="Enter") go1(); };
+  $("#gName").focus();
 }
 function switchUser(u){
   if(!users().includes(u)) return;
@@ -347,6 +396,7 @@ const PAGES={};
 function go(p,arg){ S.page=p; save(); render(arg); window.scrollTo(0,0); }
 function openDetail(l){ go(l.page, l.id); }
 function render(arg){
+  if(!USER) return showGate();
   paintUser();
   document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("on", b.dataset.p===S.page));
   const f=PAGES[S.page]||PAGES.dash; f(arg);
@@ -1081,9 +1131,14 @@ function applyPrefs(){
   document.body.classList.toggle("hidefur",!S.furi);
   const t=$("#themeBtn"); if(t)t.textContent=S.theme==="dark"?"☀":"☾";
 }
-function init(){
-  bootUsers(); S = load(); if(!S.created){ S.created = today(); save(); }
+function bindChrome(){
   document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{exitFocus();go(b.dataset.p);});
+}
+function init(){
+  bootUsers();
+  if(!USER){ S = clone(DEFAULT); applyPrefs(); bindChrome(); showGate(); return; }
+  S = load(); if(!S.created){ S.created = today(); save(); }
+  bindChrome();
   $("#lvsel").onchange=e=>{S.lv=e.target.value;save();go(S.page==="quiz"?"dash":S.page);};
   $("#themeBtn").onclick=()=>{S.theme=S.theme==="dark"?"light":"dark";applyPrefs();save();};
   $("#furiBtn").onclick=()=>{S.furi=!S.furi;applyPrefs();save();toast(S.furi?"Đã hiện furigana":"Đã ẩn furigana");};
@@ -1464,6 +1519,7 @@ PAGES.account=()=>{
   <div class="wrap" style="margin-top:12px">
     <input class="inp" id="newu" placeholder="Tên tài khoản mới" style="max-width:240px">
     <button class="btn" id="addu">+ Thêm tài khoản</button>
+    <button class="btn out" id="logout">Đổi người học</button>
   </div>
   <p class="muted" style="margin-top:10px">Tiến độ lưu trong trình duyệt này. Mỗi tên miền có vùng lưu riêng, nên khi đổi sang tên miền khác hãy dùng Cài đặt → Xuất tiến độ để mang dữ liệu sang.</p>`;
   $("#tgt").onchange=e=>{S.exam=S.exam||{};S.exam.target=e.target.value;S.lv=e.target.value;save();PAGES.account();};
@@ -1474,6 +1530,7 @@ PAGES.account=()=>{
     const l=users(); if(l.includes(n)) return toast("Tên này đã tồn tại");
     l.push(n); setUsers(l); switchUser(n);
   };
+  $("#logout").onclick=()=>signOutUser();
   $$("[data-sw]").forEach(b=>b.onclick=()=>switchUser(b.dataset.sw));
   $$("[data-del]").forEach(b=>b.onclick=()=>{
     const u=b.dataset.del;
