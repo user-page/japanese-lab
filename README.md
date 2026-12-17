@@ -77,20 +77,35 @@ cả khi mở trực tiếp bằng `file://`, không cần fetch.
   JLPT; **không phải đề thi JLPT chính thức** và không sao chép giáo trình có bản
   quyền. Điểm hiển thị là điểm luyện tập, không phải điểm quy đổi chính thức.
 
-## Đua rank online (tùy chọn, qua Firebase)
+## Đồng bộ nhiều thiết bị & đua rank (tùy chọn, qua Firebase)
 
-Mặc định bảng xếp hạng chỉ so các tài khoản trong cùng một trình duyệt.
-Trang này dùng collection **`players_jp`** nên không lẫn điểm với English Lab,
-và có thể dùng chung một project Firebase với nó.
+Mặc định mọi thứ chỉ nằm trong trình duyệt. Đăng nhập Firebase một lần sẽ mở hai thứ:
 
-1. Dán cấu hình Firebase vào `firebase-config.js` (nếu dùng chung project với
-   English Lab thì giữ nguyên tệp này).
-2. Firebase Console → Firestore → tab **Rules** → dán toàn bộ `firestore.rules`
-   trong repo này (đã bao gồm cả `players` và `players_jp`) → **Publish**.
+- **Đồng bộ tiến độ giữa máy tính và điện thoại** — Tài khoản → Đồng bộ giữa các thiết bị.
+  Mỗi lần đồng bộ, app tải bản trên đám mây về, **hợp nhất** với bản trong máy rồi đẩy kết quả lên:
+  XP tính theo từng ngày lấy mức cao nhất, thẻ SRS giữ bản đã ôn nhiều lần hơn, sổ lỗi và lịch sử
+  buổi học gộp lại và bỏ trùng. Không bên nào bị ghi đè, nên học ở máy nào cũng không mất.
+  Chạy tự động sau mỗi buổi học và khi rời trang; tắt được bằng nút "Tự động".
+- **Bảng xếp hạng toàn cầu** — Xếp hạng → 🌐 Toàn cầu (collection `players_jp`, tách riêng với English Lab).
+
+### Cài đặt Firebase
+
+1. Dán cấu hình vào `firebase-config.js` (dùng chung project với English Lab thì giữ nguyên tệp này).
+2. Firebase Console → Firestore → tab **Rules** → dán toàn bộ `firestore.rules` trong repo
+   (gồm `players`, `players_jp` và `backups_jp`) → **Publish**.
 3. **Authentication → Settings → Authorized domains** → thêm tên miền của trang
    (ví dụ `<tai-khoan>.github.io` và tên miền Netlify).
-4. Mở trang → **Xếp hạng → tab 🌐 Toàn cầu** → tạo tài khoản bằng email.
+4. Mở trang → **Xếp hạng → 🌐 Toàn cầu** → tạo tài khoản bằng email → quay lại **Tài khoản** để đồng bộ.
 
-Các giá trị trong `firebaseConfig` không phải bí mật; Firebase thiết kế để lộ
-công khai trong mã nguồn trang. Phần bảo vệ nằm ở Firestore Rules và danh sách
-Authorized domains.
+Các giá trị trong `firebaseConfig` không phải bí mật; Firebase thiết kế để lộ công khai trong mã nguồn
+trang. Phần bảo vệ nằm ở Firestore Rules và danh sách Authorized domains. Bản sao lưu trong
+`backups_jp` chỉ chủ tài khoản đọc được, khác với bảng xếp hạng ai cũng xem được.
+
+## Không mất dữ liệu đã học
+
+- Tiến độ lưu theo **từng hồ sơ** (`jlab.v1::<tên>`) trong localStorage của **từng tên miền**.
+  Bản chạy trên GitHub Pages và bản xem thử ở nơi khác là hai kho riêng biệt.
+- Ba lớp an toàn: đồng bộ Firebase (ở trên) · **Cài đặt → Xuất tiến độ (JSON)** để sao lưu thủ công ·
+  **Lịch sử → Xuất CSV** để giữ nhật ký học.
+- Đổi máy mà đặt tên hồ sơ khác: vào Tài khoản → mục "Hồ sơ khác trên đám mây" → *Hợp nhất về đây*.
+  Trước khi hợp nhất, app tự giữ một bản dự phòng của hồ sơ hiện tại trong máy.

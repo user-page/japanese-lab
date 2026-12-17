@@ -121,6 +121,7 @@ function logSession(k,o){
     k:k, lv:S.lv, n:0, ok:0, xp:0, min:1, title:""}, o));
   if(S.sessions.length>300) S.sessions.length=300;
   save();
+  if(typeof syncSoon==="function") syncSoon();   /* hẹn đồng bộ lên đám mây nếu đang đăng nhập */
 }
 function recordAnswer(kind, lv, ok){ const s=stat(lv,kind); s.t++; if(ok)s.c++; S.log.push({d:today(),k:kind,lv,ok:ok?1:0}); if(S.log.length>2000)S.log.shift(); }
 

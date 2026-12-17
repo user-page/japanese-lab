@@ -27,7 +27,8 @@ async function fbInit(){
     FB.auth=FB.api.getAuth(a); FB.db=FB.api.getFirestore(a); FB.state="ready";
     FB.api.onAuthStateChanged(FB.auth,u=>{
       FB.user=u||null;
-      if(u){ S.online={uid:u.uid,email:u.email||"",name:u.displayName||USER}; save(); fbPush(true).then(()=>fbLoad()); }
+      if(u){ S.online={uid:u.uid,email:u.email||"",name:u.displayName||USER}; save();
+        fbSync({}).then(()=>{ CLOUD_PROFILES=null; fbPush(true).then(()=>fbLoad()); }); }
       if(S.page==="rank") PAGES.rank();
     });
   }catch(e){ FB.state="blocked"; FB.err=(e&&e.message)||String(e); }
@@ -107,7 +108,7 @@ async function fbLoad(){
   if(S.page==="rank") PAGES.rank();
 }
 async function fbRefresh(){ FB.busy=true; PAGES.rank(); await fbPush(true); await fbLoad(); FB.busy=false; PAGES.rank(); }
-function fbAfterSession(){ if(FB.state==="ready"&&FB.user) fbPush(true).then(()=>fbLoad()); }
+function fbAfterSession(){ if(FB.state==="ready"&&FB.user){ fbPush(true).then(()=>fbLoad()); syncSoon(); } }
 
 /* ---------- giao diện tab Toàn cầu ---------- */
 function viewOnline(){
@@ -197,20 +198,170 @@ async function fbBackupDown(){
   }catch(e){ toast("Khôi phục lỗi: "+fbErrVi(e)); }
   FB.busy=false; PAGES.account();
 }
+
+/* ============================================================
+   ĐỒNG BỘ GIỮA CÁC THIẾT BỊ
+   Nguyên tắc: KHÔNG bao giờ ghi đè mù. Mỗi lần đồng bộ sẽ tải bản
+   trên đám mây về, HỢP NHẤT với bản trong máy rồi đẩy kết quả lên.
+   Các số liệu chỉ tăng (XP, số câu đúng, số lần ôn) nên hợp nhất
+   bằng cách lấy giá trị lớn hơn — học ở máy nào cũng không mất.
+   ============================================================ */
+const SYNC={busy:false, at:"", err:"", timer:0, auto:true};
+function syncId(u){ return FB.user.uid+"__"+(u||USER); }
+function hhmm(){ const n=new Date(); return String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0"); }
+const maxN=(a,b)=>Math.max(a||0,b||0);
+
+function mergeState(a,b){
+  if(!b) return a; if(!a) return b;
+  const m=JSON.parse(JSON.stringify(a));
+  /* XP: hợp nhất theo từng ngày rồi lấy tổng lớn nhất */
+  m.xpHist=Object.assign({},b.xpHist||{});
+  for(const d in (a.xpHist||{})) m.xpHist[d]=maxN(a.xpHist[d],(b.xpHist||{})[d]);
+  let sum=0; for(const d in m.xpHist) sum+=m.xpHist[d]||0;
+  m.xp=Math.max(maxN(a.xp,b.xp), sum);
+  /* thống kê theo cấp và kỹ năng: bộ đếm chỉ tăng */
+  m.stats=JSON.parse(JSON.stringify(b.stats||{}));
+  for(const lv in (a.stats||{})){ m.stats[lv]=m.stats[lv]||{};
+    for(const k in a.stats[lv]){ const x=a.stats[lv][k], y=(m.stats[lv][k]||{});
+      m.stats[lv][k]={c:maxN(x.c,y.c), t:maxN(x.t,y.t)}; } }
+  /* lịch ôn SRS: giữ thẻ đã ôn nhiều lần hơn, hòa thì giữ hạn xa hơn */
+  m.srs=Object.assign({},b.srs||{});
+  for(const k in (a.srs||{})){
+    const x=a.srs[k], y=m.srs[k];
+    if(!y) m.srs[k]=x;
+    else m.srs[k]=(x.reps>y.reps)?x:(y.reps>x.reps)?y:((x.due||0)>=(y.due||0)?x:y);
+  }
+  /* sổ lỗi: gộp, cùng một câu thì lấy số lần sai lớn hơn và ngày mới hơn */
+  const em={}; [].concat(b.errors||[],a.errors||[]).forEach(e=>{
+    const k=e.key+"|"+e.q, o=em[k];
+    em[k]= o? Object.assign({},o,{n:maxN(o.n,e.n), date:(o.date>e.date?o.date:e.date)}) : e;
+  });
+  m.errors=Object.values(em).sort((x,y)=>(y.date||"").localeCompare(x.date||"")).slice(0,400);
+  /* lịch sử buổi học: gộp theo ngày+giờ+loại, bỏ trùng */
+  const sm={}; [].concat(b.sessions||[],a.sessions||[]).forEach(x=>{ sm[x.d+"|"+x.t+"|"+x.k+"|"+x.n]=x; });
+  m.sessions=Object.values(sm).sort((x,y)=>(y.d+y.t).localeCompare(x.d+x.t)).slice(0,300);
+  /* nhật ký từng câu */
+  const lg=[].concat(b.log||[],a.log||[]); m.log=lg.slice(-800);
+  /* huy hiệu: giữ ngày đạt sớm nhất */
+  m.badges=Object.assign({},b.badges||{});
+  for(const k in (a.badges||{})){ const o=m.badges[k]; m.badges[k]= o? (o<a.badges[k]?o:a.badges[k]) : a.badges[k]; }
+  /* ghi chú (bài đọc đã làm, số câu chính tả/xếp câu đúng) */
+  m.notes=Object.assign({},b.notes||{});
+  for(const k in (a.notes||{})){
+    const x=a.notes[k], y=m.notes[k];
+    if(y==null) m.notes[k]=x;
+    else if(typeof x==="number") m.notes[k]=maxN(x,y);
+    else if(x&&x.pct!=null) m.notes[k]=(maxN(x.pct,y.pct)===x.pct?x:y);
+    else if(k==="dictDone"||k==="orderDone") m.notes[k]=Object.assign({},y,x);
+    else m.notes[k]=x;
+  }
+  /* chuỗi ngày học và mục tiêu hôm nay: lấy theo ngày gần nhất */
+  const la=(a.streak||{}).last||"", lb=(b.streak||{}).last||"";
+  m.streak = la===lb ? {last:la,n:maxN((a.streak||{}).n,(b.streak||{}).n)} : (la>lb? a.streak : b.streak);
+  const da=(a.daily||{}).date||"", db=(b.daily||{}).date||"";
+  m.daily = da===db ? {date:da,done:maxN((a.daily||{}).done,(b.daily||{}).done),bonus:maxN((a.daily||{}).bonus,(b.daily||{}).bonus)}
+                    : (da>db? a.daily : b.daily);
+  /* ngày tạo hồ sơ: lấy sớm nhất; mục tiêu và ngày thi: ưu tiên máy đang dùng */
+  m.created = (a.created&&b.created)? (a.created<b.created?a.created:b.created) : (a.created||b.created||"");
+  m.goal = a.goal||b.goal||20;
+  m.exam = (a.exam&&a.exam.date)? a.exam : (b.exam||a.exam);
+  return m;
+}
+
+async function fbSync(opts){
+  opts=opts||{};
+  if(FB.state!=="ready"||!FB.user){ if(opts.manual) toast("Hãy đăng nhập ở Xếp hạng → Toàn cầu trước"); return false; }
+  if(SYNC.busy) return false;
+  SYNC.busy=true; SYNC.err="";
+  if(opts.manual&&S.page==="account") PAGES.account();
+  try{
+    const ref=FB.api.doc(FB.db,BCOL,syncId());
+    const snap=await FB.api.getDoc(ref);
+    let pulled=0;
+    if(snap.exists()){
+      let cloud=null; try{ cloud=JSON.parse(snap.data().data) }catch(e){}
+      if(cloud){ S=mergeState(S,cloud); pulled=1; }
+    }
+    const payload=backupPayload();
+    if(payload.length>950000) throw new Error("Dữ liệu quá lớn để đồng bộ ("+fmtBytes(payload.length)+")");
+    await FB.api.setDoc(ref,{owner:FB.user.uid, profile:USER, data:payload, size:payload.length,
+      at:FB.api.serverTimestamp(), device:(navigator.platform||"")+" · "+hhmm()});
+    SYNC.at=hhmm();
+    S.backup={at:new Date().toISOString().slice(0,16).replace("T"," "), by:(S.online&&S.online.email)||""};
+    save(); applyPrefs();
+    if(opts.manual) toast(pulled?"Đã đồng bộ hai chiều ("+fmtBytes(payload.length)+")":"Đã tải tiến độ lên đám mây");
+    if(["account","dash","history","progress"].includes(S.page)) render();
+  }catch(e){
+    SYNC.err=(e&&e.code)?fbErrVi(e):((e&&e.message)||String(e));
+    if(opts.manual) toast("Đồng bộ lỗi: "+SYNC.err);
+  }
+  SYNC.busy=false;
+  if(S.page==="account") PAGES.account();
+  return true;
+}
+/* gọi sau mỗi buổi học, dồn lại tối đa 15 giây một lần */
+function syncSoon(){
+  if(!SYNC.auto||FB.state!=="ready"||!FB.user) return;
+  clearTimeout(SYNC.timer);
+  SYNC.timer=setTimeout(()=>fbSync({}),15000);
+}
+document.addEventListener("visibilitychange",()=>{ if(document.hidden&&SYNC.auto&&FB.user){ clearTimeout(SYNC.timer); fbSync({}); } });
+
+/* lấy tiến độ từ một hồ sơ khác trên đám mây (khi đổi máy, đặt tên khác) */
+async function fbPullFrom(profile){
+  if(FB.state!=="ready"||!FB.user) return;
+  if(!confirm("Hợp nhất tiến độ của hồ sơ \""+profile+"\" trên đám mây vào hồ sơ \""+USER+"\" ở máy này?\nDữ liệu hiện có sẽ được giữ, hai bên cộng gộp."))return;
+  SYNC.busy=true; PAGES.account();
+  try{
+    const snap=await FB.api.getDoc(FB.api.doc(FB.db,BCOL,syncId(profile)));
+    if(!snap.exists()) toast("Không tìm thấy bản sao lưu đó");
+    else{
+      localStorage.setItem(skey()+"::bak", JSON.stringify(S));   /* giữ một bản dự phòng trong máy */
+      S=mergeState(S, JSON.parse(snap.data().data)); save(); applyPrefs();
+      toast("Đã hợp nhất tiến độ từ hồ sơ "+profile);
+    }
+  }catch(e){ toast("Lỗi: "+fbErrVi(e)); }
+  SYNC.busy=false; PAGES.account();
+}
+async function fbListProfiles(){
+  if(FB.state!=="ready"||!FB.user) return [];
+  try{
+    const q=FB.api.query(FB.api.collection(FB.db,BCOL),FB.api.where("owner","==",FB.user.uid));
+    const snap=await FB.api.getDocs(q);
+    return snap.docs.map(d=>({profile:d.data().profile||"(không tên)", size:d.data().size||0}));
+  }catch(e){ SYNC.err=fbErrVi(e); return []; }
+}
+let CLOUD_PROFILES=null;
+async function loadCloudProfiles(){ CLOUD_PROFILES=await fbListProfiles(); if(S.page==="account") PAGES.account(); }
+
 function viewBackup(){
   if(!fbConfigured()) return "";
   if(FB.state==="off"){ fbInit().then(()=>{ if(S.page==="account") PAGES.account(); }); }
   const signed=FB.state==="ready"&&FB.user;
-  return '<h2>Sao lưu đám mây</h2><div class="card">'+
-    (signed
-      ? '<p class="muted" style="margin-top:0">Đang đăng nhập bằng <b>'+esc((S.online&&S.online.email)||"")+'</b>. '+
-        'Bản sao lưu gồm XP, lịch ôn SRS, sổ lỗi và lịch sử buổi học của hồ sơ <b>'+esc(USER)+'</b>.</p>'+
-        (S.backup&&S.backup.at?'<div class="chip ok" style="margin-bottom:10px">Lần sao lưu gần nhất: '+esc(S.backup.at)+'</div>':
-          '<div class="chip warn" style="margin-bottom:10px">Chưa sao lưu lần nào</div>')+
-        '<div class="wrap"><button class="btn" onclick="fbBackupUp()"'+(FB.busy?" disabled":"")+'>⬆ Sao lưu ngay</button>'+
-        '<button class="btn out" onclick="fbBackupDown()"'+(FB.busy?" disabled":"")+'>⬇ Khôi phục về máy này</button></div>'
-      : '<p class="muted" style="margin-top:0">Đăng nhập ở mục <b>Xếp hạng → 🌐 Toàn cầu</b> rồi quay lại đây để sao lưu tiến độ lên đám mây, '+
-        'mở máy khác hoặc điện thoại là khôi phục lại được.</p>'+
-        '<button class="btn out" onclick="go(\'rank\')">Tới trang Xếp hạng →</button>')+
+  if(!signed)
+    return '<h2>Đồng bộ giữa các thiết bị</h2><div class="card">'+
+      '<p class="muted" style="margin-top:0">Hiện tiến độ chỉ nằm trong trình duyệt này. Đăng nhập một lần ở mục '+
+      '<b>Xếp hạng → 🌐 Toàn cầu</b>, sau đó máy tính và điện thoại sẽ tự hợp nhất tiến độ với nhau: '+
+      'XP, lịch ôn SRS, sổ lỗi và lịch sử buổi học.</p>'+
+      '<button class="btn" onclick="go(\'rank\')">Đăng nhập để bật đồng bộ →</button></div>';
+  if(CLOUD_PROFILES===null) loadCloudProfiles();
+  const others=(CLOUD_PROFILES||[]).filter(p=>p.profile!==USER);
+  return '<h2>Đồng bộ giữa các thiết bị</h2><div class="card">'+
+    '<div class="row" style="flex-wrap:wrap;gap:8px"><span class="chip ok">☁ '+esc((S.online&&S.online.email)||"")+'</span>'+
+    (S.backup&&S.backup.at?'<span class="chip">Lần gần nhất: '+esc(S.backup.at)+'</span>':'<span class="chip warn">Chưa đồng bộ lần nào</span>')+
+    (SYNC.busy?'<span class="chip ai">Đang đồng bộ…</span>':"")+'</div>'+
+    '<p class="muted" style="margin:10px 0">Tiến độ của hồ sơ <b>'+esc(USER)+'</b> được hợp nhất hai chiều: '+
+    'máy nào học thêm thì bên kia nhận đủ, không bên nào bị ghi đè. Tự chạy sau mỗi buổi học và khi bạn rời trang.</p>'+
+    (SYNC.err?'<div class="fb ng" style="margin-bottom:10px">'+esc(SYNC.err)+'</div>':"")+
+    '<div class="wrap"><button class="btn" onclick="fbSync({manual:1})"'+(SYNC.busy?" disabled":"")+'>⟳ Đồng bộ ngay</button>'+
+    '<button class="btn out" onclick="SYNC.auto=!SYNC.auto;toast(SYNC.auto?\'Đã bật đồng bộ tự động\':\'Đã tắt đồng bộ tự động\');PAGES.account()">'+
+    (SYNC.auto?"Tự động: Bật":"Tự động: Tắt")+'</button></div>'+
+    (others.length?'<hr class="hr"><h3 style="margin-top:0">Hồ sơ khác trên đám mây</h3>'+
+      '<p class="muted" style="margin-top:0">Đổi máy và đặt tên hồ sơ khác? Kéo tiến độ cũ về đây:</p>'+
+      '<div class="ilist">'+others.map(p=>'<div class="item" style="cursor:default"><div style="flex:1">'+
+        '<div class="ttl" style="font-family:var(--f);font-size:14px">'+esc(p.profile)+'</div>'+
+        '<div class="sub">'+fmtBytes(p.size)+'</div></div>'+
+        '<button class="btn out" onclick="fbPullFrom(\''+esc(p.profile).replace(/'/g,"")+'\')">Hợp nhất về đây</button></div>').join("")+'</div>'
+      :"")+
     '</div>';
 }
